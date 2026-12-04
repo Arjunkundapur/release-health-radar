@@ -14,6 +14,7 @@ import {
 import type { DimensionValue } from 'react-native';
 
 type PlatformName = 'iOS' | 'Android';
+type PlatformFilter = 'All' | PlatformName;
 type ReleaseStatus = 'healthy' | 'watch' | 'pause';
 type TabKey = 'health' | 'anomalies' | 'pipeline' | 'oss';
 
@@ -135,6 +136,8 @@ const releases: Release[] = [
     lateEvents: 331,
   },
 ];
+
+const platformFilters: PlatformFilter[] = ['All', 'iOS', 'Android'];
 
 const tabs: Array<{ key: TabKey; label: string }> = [
   { key: 'health', label: 'Health' },
@@ -291,23 +294,45 @@ function statusColor(status: ReleaseStatus) {
   return '#207a4c';
 }
 
+function summarizeReleases(platform: PlatformFilter) {
+  const matchingReleases = releases
+    .filter((release) => platform === 'All' || release.platform === platform)
+    .map((release) => ({
+      ...release,
+      crash: crashRate(release),
+      quality: dataQualityScore(release),
+      score: healthScore(release),
+      status: releaseStatus(release),
+    }));
+
+  const rankedReleases = [...matchingReleases].sort((left, right) => {
+    const risk = { healthy: 0, watch: 1, pause: 2 };
+    return risk[right.status] - risk[left.status] || left.score - right.score;
+  });
+
+  return {
+    releaseScores: matchingReleases,
+    selectedRelease: rankedReleases[0],
+    sessions: matchingReleases.reduce((total, release) => total + release.sessions, 0),
+  };
+}
+
+const rolloutActions: Record<ReleaseStatus, string> = {
+  healthy: 'Continue',
+  watch: 'Hold',
+  pause: 'Pause',
+};
+
 export default function App() {
   const [selectedTab, setSelectedTab] = useState<TabKey>('health');
+  const [platform, setPlatform] = useState<PlatformFilter>('All');
   const [ossRefreshKey, setOssRefreshKey] = useState(0);
   const expoOssState = useExpoOssData(ossRefreshKey, selectedTab === 'oss');
   const showingLiveData = selectedTab === 'oss';
-  const selectedRelease = useMemo(
-    () => releases.find((release) => releaseStatus(release) === 'pause') ?? releases[0],
-    [],
+  const { releaseScores, selectedRelease, sessions } = useMemo(
+    () => summarizeReleases(platform),
+    [platform],
   );
-
-  const releaseScores = releases.map((release) => ({
-    ...release,
-    crash: crashRate(release),
-    quality: dataQualityScore(release),
-    score: healthScore(release),
-    status: releaseStatus(release),
-  }));
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -330,14 +355,6 @@ export default function App() {
           Combines a mobile rollout model with live engineering signals from the open-source Expo repository.
         </Text>
 
-        {!showingLiveData && (
-          <View style={styles.heroGrid}>
-            <MetricBlock label="Tracked sessions" value="145k" detail="Synthetic event sample" />
-            <MetricBlock label="Risky release" value={selectedRelease.label} detail={selectedRelease.platform} />
-            <MetricBlock label="Action" value="Pause" detail="Android rollout" danger />
-          </View>
-        )}
-
         <View style={styles.tabBar}>
           {tabs.map((tab) => {
             const active = selectedTab === tab.key;
@@ -353,9 +370,46 @@ export default function App() {
           })}
         </View>
 
-        {selectedTab === 'health' && <HealthView releaseScores={releaseScores} />}
-        {selectedTab === 'anomalies' && <AnomalyView releaseScores={releaseScores} />}
-        {selectedTab === 'pipeline' && <PipelineView selectedRelease={selectedRelease} />}
+        {!showingLiveData && (
+          <>
+            <View style={styles.tabBar}>
+              {platformFilters.map((option) => {
+                const selected = platform === option;
+                return (
+                  <Pressable
+                    key={option}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    onPress={() => setPlatform(option)}
+                    style={[styles.tabButton, selected && styles.tabButtonActive]}
+                  >
+                    <Text style={[styles.tabText, selected && styles.tabTextActive]}>
+                      {option === 'All' ? 'All platforms' : option}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {selectedRelease ? (
+              <View style={styles.heroGrid}>
+                <MetricBlock label="Tracked sessions" value={formatNumber(sessions)} detail="Synthetic event sample" />
+                <MetricBlock label="Highest-risk release" value={selectedRelease.label} detail={selectedRelease.platform} />
+                <MetricBlock
+                  label="Action"
+                  value={rolloutActions[selectedRelease.status]}
+                  detail={`${selectedRelease.platform} rollout`}
+                  danger={selectedRelease.status === 'pause'}
+                />
+              </View>
+            ) : (
+              <Text style={styles.sectionHint}>No release telemetry for this platform.</Text>
+            )}
+          </>
+        )}
+
+        {selectedTab === 'health' && selectedRelease && <HealthView releaseScores={releaseScores} />}
+        {selectedTab === 'anomalies' && selectedRelease && <AnomalyView releaseScores={releaseScores} />}
+        {selectedTab === 'pipeline' && selectedRelease && <PipelineView selectedRelease={selectedRelease} />}
         {selectedTab === 'oss' && (
           <ExpoOssView state={expoOssState} onRefresh={() => setOssRefreshKey((key) => key + 1)} />
         )}
@@ -459,6 +513,10 @@ function AnomalyView({
         <Text style={styles.sectionTitle}>Anomaly feed</Text>
         <Text style={styles.sectionHint}>Each alert includes the rule and evidence behind the recommendation.</Text>
       </View>
+
+      {anomalies.length === 0 && (
+        <Text style={styles.sectionHint}>No rollout anomalies for the selected platform.</Text>
+      )}
 
       {anomalies.map((anomaly) => (
         <View key={anomaly.id} style={styles.anomalyRow}>
