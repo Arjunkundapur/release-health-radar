@@ -12,26 +12,11 @@ import {
   View,
 } from 'react-native';
 import type { DimensionValue } from 'react-native';
+import { assessRelease, rolloutRules } from './release-health';
+import type { PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
 
-type PlatformName = 'iOS' | 'Android';
 type PlatformFilter = 'All' | PlatformName;
-type ReleaseStatus = 'healthy' | 'watch' | 'pause';
 type TabKey = 'health' | 'anomalies' | 'pipeline' | 'oss';
-
-type Release = {
-  id: string;
-  label: string;
-  channel: string;
-  platform: PlatformName;
-  rollout: number;
-  sessions: number;
-  crashes: number;
-  p95StartupMs: number;
-  baselineCrashRate: number;
-  schemaErrors: number;
-  duplicateEvents: number;
-  lateEvents: number;
-};
 
 type GitHubRepository = {
   stargazers_count: number;
@@ -210,53 +195,6 @@ function useExpoOssData(refreshKey: number, enabled: boolean): ExpoOssState {
   return state;
 }
 
-function crashRate(release: Release) {
-  return release.crashes / release.sessions;
-}
-
-function dataQualityScore(release: Release) {
-  const badEvents = release.schemaErrors + release.duplicateEvents + release.lateEvents;
-  const penalty = Math.min(28, (badEvents / release.sessions) * 1200);
-  return Math.round(100 - penalty);
-}
-
-function healthScore(release: Release) {
-  const crashPenalty = Math.min(48, (crashRate(release) / release.baselineCrashRate - 1) * 32);
-  const startupPenalty = Math.max(0, (release.p95StartupMs - 1600) / 55);
-  const qualityPenalty = 100 - dataQualityScore(release);
-  return Math.max(0, Math.round(96 - crashPenalty - startupPenalty - qualityPenalty * 0.4));
-}
-
-function releaseStatus(release: Release): ReleaseStatus {
-  const score = healthScore(release);
-  const crashLift = crashRate(release) / release.baselineCrashRate;
-
-  if (score < 70 || (crashLift > 1.5 && release.rollout > 10)) {
-    return 'pause';
-  }
-
-  if (score < 84 || crashLift > 1.2) {
-    return 'watch';
-  }
-
-  return 'healthy';
-}
-
-function recommendation(release: Release) {
-  const status = releaseStatus(release);
-  const lift = crashRate(release) / release.baselineCrashRate;
-
-  if (status === 'pause') {
-    return `Pause rollout: ${release.platform} crash rate is ${lift.toFixed(1)}x baseline at ${release.rollout}% adoption.`;
-  }
-
-  if (status === 'watch') {
-    return `Hold at ${release.rollout}% and monitor the next 2k sessions before expanding.`;
-  }
-
-  return 'Continue rollout: health is stable and data quality is within tolerance.';
-}
-
 function formatPercent(value: number) {
   return `${(value * 100).toFixed(2)}%`;
 }
@@ -297,13 +235,7 @@ function statusColor(status: ReleaseStatus) {
 function summarizeReleases(platform: PlatformFilter) {
   const matchingReleases = releases
     .filter((release) => platform === 'All' || release.platform === platform)
-    .map((release) => ({
-      ...release,
-      crash: crashRate(release),
-      quality: dataQualityScore(release),
-      score: healthScore(release),
-      status: releaseStatus(release),
-    }));
+    .map(assessRelease);
 
   const rankedReleases = [...matchingReleases].sort((left, right) => {
     const risk = { healthy: 0, watch: 1, pause: 2 };
@@ -441,13 +373,13 @@ function MetricBlock({
 function HealthView({
   releaseScores,
 }: {
-  releaseScores: Array<Release & { crash: number; quality: number; score: number; status: ReleaseStatus }>;
+  releaseScores: ReleaseAssessment[];
 }) {
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Release health</Text>
-        <Text style={styles.sectionHint}>Score blends crashes, startup latency, rollout, and event quality.</Text>
+        <Text style={styles.sectionHint}>Score blends crashes, startup latency, and event quality.</Text>
       </View>
 
       {releaseScores.map((release) => (
@@ -493,7 +425,7 @@ function HealthView({
 function AnomalyView({
   releaseScores,
 }: {
-  releaseScores: Array<Release & { crash: number; quality: number; score: number; status: ReleaseStatus }>;
+  releaseScores: ReleaseAssessment[];
 }) {
   const anomalies = releaseScores
     .filter((release) => release.status !== 'healthy')
@@ -503,7 +435,7 @@ function AnomalyView({
         release.status === 'pause'
           ? `${release.platform} rollout crossed rollback threshold`
           : `${release.platform} release needs monitoring`,
-      body: recommendation(release),
+      body: release.recommendation,
       severity: release.status,
     }));
 
@@ -531,15 +463,15 @@ function AnomalyView({
       <View style={styles.ruleBox}>
         <Text style={styles.ruleTitle}>Rollback rule</Text>
         <Text style={styles.ruleText}>
-          Pause when crash rate is above 1.5x baseline after 10% rollout, or when the blended
-          health score falls below 70.
+          Pause when crash rate is above {rolloutRules.pauseCrashLift}x baseline after {rolloutRules.pauseRollout}% rollout,
+          or when the blended health score falls below {rolloutRules.pauseScore}.
         </Text>
       </View>
     </View>
   );
 }
 
-function PipelineView({ selectedRelease }: { selectedRelease: Release }) {
+function PipelineView({ selectedRelease }: { selectedRelease: ReleaseAssessment }) {
   const validationRows = [
     { label: 'Schema errors', value: selectedRelease.schemaErrors, limit: 40 },
     { label: 'Duplicate events', value: selectedRelease.duplicateEvents, limit: 120 },
@@ -579,7 +511,7 @@ function PipelineView({ selectedRelease }: { selectedRelease: Release }) {
 
       <View style={styles.recommendationBox}>
         <Text style={styles.recommendationLabel}>Recommendation</Text>
-        <Text style={styles.recommendationText}>{recommendation(selectedRelease)}</Text>
+        <Text style={styles.recommendationText}>{selectedRelease.recommendation}</Text>
       </View>
     </View>
   );
