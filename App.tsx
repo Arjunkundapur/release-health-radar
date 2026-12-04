@@ -15,6 +15,7 @@ import type { DimensionValue } from 'react-native';
 import { pipelineChecks } from './pipeline-health';
 import { assessRelease, rolloutRules } from './release-health';
 import type { PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
+import { summarizeWorkflowRuns } from './workflow-health';
 
 type PlatformFilter = 'All' | PlatformName;
 type TabKey = 'health' | 'anomalies' | 'pipeline' | 'oss';
@@ -544,13 +545,7 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
   }
 
   const { repository, workflowRuns, commits, fetchedAt } = state.data;
-  const completedRuns = workflowRuns.filter(
-    (run) => run.status === 'completed' && run.conclusion && run.conclusion !== 'skipped',
-  );
-  const successfulRuns = completedRuns.filter((run) => run.conclusion === 'success').length;
-  const successRate = completedRuns.length
-    ? `${Math.round((successfulRuns / completedRuns.length) * 100)}%`
-    : 'n/a';
+  const { passed, failed, successRate } = summarizeWorkflowRuns(workflowRuns);
   const visibleRuns = workflowRuns.filter((run) => run.conclusion !== 'skipped').slice(0, 5);
 
   return (
@@ -574,8 +569,8 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
         />
         <MetricBlock
           label="CI success"
-          value={successRate}
-          detail={`${completedRuns.length} recent completed runs`}
+          value={successRate === null ? 'n/a' : `${Math.round(successRate * 100)}%`}
+          detail={successRate === null ? 'No pass/fail outcomes' : `${passed} passed · ${failed} failed`}
         />
         <MetricBlock
           label="Repository push"

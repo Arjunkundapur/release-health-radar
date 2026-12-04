@@ -26,7 +26,7 @@ The **Expo OSS** view fetches live public data directly from GitHub with no stor
 - `GET /repos/expo/expo/actions/runs`
 - `GET /repos/expo/expo/commits`
 
-The app calculates recent CI success rate in the client and links each workflow run and commit back to its source on GitHub. If GitHub is unavailable or rate-limited, the UI shows an explicit error instead of presenting fixture data as live.
+The app calculates recent CI success from completed runs with pass or fail outcomes. Failures, startup failures, and timeouts count as failures. Cancelled, skipped, neutral, and other non-decisive outcomes are excluded. Each workflow run and commit links back to its source on GitHub. If GitHub is unavailable or rate-limited, the UI shows an explicit error.
 
 ## Run it
 
