@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { assessRelease } from './release-health.ts';
+
+const release = {
+  id: 'android-release',
+  label: 'v1.0.0',
+  channel: 'production',
+  platform: 'Android',
+  rollout: 11,
+  sessions: 10000,
+  crashes: 100,
+  p95StartupMs: 1600,
+  baselineCrashRate: 0.01,
+  schemaErrors: 0,
+  duplicateEvents: 0,
+  lateEvents: 0,
+};
+
+test('recommends continuing a stable release', () => {
+  const assessment = assessRelease(release);
+  assert.equal(assessment.score, 96);
+  assert.equal(assessment.status, 'healthy');
+  assert.match(assessment.recommendation, /^Continue rollout/);
+});
+
+test('caps the health score at 100 when crashes are below baseline', () => {
+  assert.equal(assessRelease({ ...release, crashes: 20 }).score, 100);
+});
+
+test('explains a pause caused by low health even when crashes match baseline', () => {
+  const assessment = assessRelease({ ...release, p95StartupMs: 3300 });
+  assert.equal(assessment.status, 'pause');
+  assert.match(assessment.recommendation, /health score is 65\/100 \(below 70\)/);
+  assert.doesNotMatch(assessment.recommendation, /crash rate/);
+});
+
+test('explains a pause caused by crash lift when the health score is above 70', () => {
+  const assessment = assessRelease({ ...release, crashes: 151 });
+  assert.equal(assessment.status, 'pause');
+  assert.match(assessment.recommendation, /1\.51x baseline at 11% rollout/);
+  assert.doesNotMatch(assessment.recommendation, /health score/);
+});
+
+test('includes both reasons when both pause rules fire', () => {
+  const assessment = assessRelease({ ...release, crashes: 151, p95StartupMs: 3300 });
+  assert.equal(assessment.status, 'pause');
+  assert.match(assessment.recommendation, /1\.51x baseline at 11% rollout and health score/);
+});
+
+test('holds at exactly 10% rollout even when crashes exceed the pause threshold', () => {
+  const assessment = assessRelease({ ...release, crashes: 151, rollout: 10 });
+  assert.equal(assessment.status, 'watch');
+  assert.match(assessment.recommendation, /Hold at 10%: Android crash rate is 1\.51x baseline/);
+});
+
+test('holds at exactly 1.5x baseline when the pause score rule does not fire', () => {
+  assert.equal(assessRelease({ ...release, crashes: 150 }).status, 'watch');
+});
+
+test('explains a hold caused by a declining health score', () => {
+  const assessment = assessRelease({ ...release, p95StartupMs: 2400 });
+  assert.equal(assessment.status, 'watch');
+  assert.match(assessment.recommendation, /health score is 81\/100 \(below 84\)/);
+});
