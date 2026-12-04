@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import type { DimensionValue } from 'react-native';
+import { pipelineChecks } from './pipeline-health';
 import { assessRelease, rolloutRules } from './release-health';
 import type { PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
 
@@ -472,17 +473,15 @@ function AnomalyView({
 }
 
 function PipelineView({ selectedRelease }: { selectedRelease: ReleaseAssessment }) {
-  const validationRows = [
-    { label: 'Schema errors', value: selectedRelease.schemaErrors, limit: 40 },
-    { label: 'Duplicate events', value: selectedRelease.duplicateEvents, limit: 120 },
-    { label: 'Late arrivals', value: selectedRelease.lateEvents, limit: 260 },
-  ];
+  const validationRows = pipelineChecks(selectedRelease);
 
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Event pipeline</Text>
-        <Text style={styles.sectionHint}>A mobile-data lens: validate, dedupe, aggregate, decide.</Text>
+        <Text style={styles.sectionHint}>
+          {selectedRelease.label} on {selectedRelease.platform} · {formatNumber(selectedRelease.sessions)} sessions
+        </Text>
       </View>
 
       <View style={styles.pipeline}>
@@ -496,18 +495,22 @@ function PipelineView({ selectedRelease }: { selectedRelease: ReleaseAssessment 
         ))}
       </View>
 
-      {validationRows.map((row) => {
-        const hot = row.value > row.limit;
-        return (
-          <View key={row.label} style={styles.validationRow}>
-            <View>
-              <Text style={styles.validationLabel}>{row.label}</Text>
-              <Text style={styles.validationHint}>Limit: {row.limit}</Text>
-            </View>
-            <Text style={[styles.validationValue, hot && styles.validationValueHot]}>{row.value}</Text>
+      {validationRows.map((row) => (
+        <View key={row.label} style={styles.validationRow}>
+          <View>
+            <Text style={styles.validationLabel}>{row.label}</Text>
+            <Text style={styles.validationHint}>
+              {formatNumber(row.count)} events · Limit {row.limit} per 1,000 sessions
+            </Text>
           </View>
-        );
-      })}
+          <View>
+            <Text style={[styles.validationValue, row.aboveLimit && styles.validationValueHot]}>
+              {row.rate === null ? 'Unavailable' : `${row.rate.toFixed(2)} / 1k`}
+            </Text>
+            {row.aboveLimit && <Text style={styles.validationHint}>Above limit</Text>}
+          </View>
+        </View>
+      ))}
 
       <View style={styles.recommendationBox}>
         <Text style={styles.recommendationLabel}>Recommendation</Text>
