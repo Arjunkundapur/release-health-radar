@@ -24,6 +24,14 @@ export type ReleaseAssessment = Release & {
   recommendation: string;
 };
 
+const statusRisk: Record<ReleaseStatus, number> = { healthy: 0, watch: 1, pause: 2 };
+
+export function rankReleaseRisk(releases: readonly ReleaseAssessment[]) {
+  return [...releases].sort((left, right) =>
+    statusRisk[right.status] - statusRisk[left.status] || left.score - right.score,
+  );
+}
+
 export const rolloutRules = {
   pauseCrashLift: 1.5,
   pauseRollout: 10,
