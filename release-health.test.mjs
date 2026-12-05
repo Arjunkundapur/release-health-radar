@@ -1,6 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assessRelease } from './release-health.ts';
+import { assessRelease, crashRateOverview } from './release-health.ts';
+
+test('weights observed and baseline crash rates by session volume', () => {
+  const lowVolume = { sessions: 100, crashes: 5, baselineCrashRate: 0.02 };
+  const highVolume = { sessions: 900, crashes: 9, baselineCrashRate: 0.01 };
+  assert.deepEqual(crashRateOverview([lowVolume, highVolume]), { observed: 0.014, baseline: 0.011 });
+  assert.deepEqual(crashRateOverview([lowVolume]), { observed: 0.05, baseline: 0.02 });
+});
+
+test('omits zero-session records and reports no rate if the entire sample is empty', () => {
+  const zeroVolume = { sessions: 0, crashes: 4, baselineCrashRate: 0.02 };
+  const sample = { sessions: 200, crashes: 0, baselineCrashRate: 0.01 };
+  assert.equal(crashRateOverview([]), null);
+  assert.equal(crashRateOverview([zeroVolume]), null);
+  assert.deepEqual(crashRateOverview([zeroVolume, sample]), { observed: 0, baseline: 0.01 });
+});
 
 const release = {
   id: 'android-release',

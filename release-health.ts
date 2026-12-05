@@ -32,6 +32,26 @@ export const rolloutRules = {
   watchScore: 84,
 } as const;
 
+type CrashSample = Pick<Release, 'sessions' | 'crashes' | 'baselineCrashRate'>;
+
+export function crashRateOverview(releases: readonly CrashSample[]) {
+  let sessions = 0;
+  let observedCrashes = 0;
+  let expectedCrashes = 0;
+
+  for (const release of releases) {
+    if (release.sessions <= 0) continue;
+    sessions += release.sessions;
+    observedCrashes += release.crashes;
+    expectedCrashes += release.sessions * release.baselineCrashRate;
+  }
+
+  return sessions === 0 ? null : {
+    observed: observedCrashes / sessions,
+    baseline: expectedCrashes / sessions,
+  };
+}
+
 export function assessRelease(release: Release): ReleaseAssessment {
   const crash = release.crashes / release.sessions;
   const crashLift = crash / release.baselineCrashRate;

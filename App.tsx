@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import type { DimensionValue } from 'react-native';
 import { pipelineChecks } from './pipeline-health';
-import { assessRelease, rolloutRules } from './release-health';
+import { assessRelease, crashRateOverview, rolloutRules } from './release-health';
 import type { PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
 import { summarizeWorkflowRuns } from './workflow-health';
 
@@ -248,6 +248,7 @@ function summarizeReleases(platform: PlatformFilter) {
     releaseScores: matchingReleases,
     selectedRelease: rankedReleases[0],
     sessions: matchingReleases.reduce((total, release) => total + release.sessions, 0),
+    crashRates: crashRateOverview(matchingReleases),
   };
 }
 
@@ -263,7 +264,7 @@ export default function App() {
   const [ossRefreshKey, setOssRefreshKey] = useState(0);
   const expoOssState = useExpoOssData(ossRefreshKey, selectedTab === 'oss');
   const showingLiveData = selectedTab === 'oss';
-  const { releaseScores, selectedRelease, sessions } = useMemo(
+  const { releaseScores, selectedRelease, sessions, crashRates } = useMemo(
     () => summarizeReleases(platform),
     [platform],
   );
@@ -341,7 +342,9 @@ export default function App() {
           </>
         )}
 
-        {selectedTab === 'health' && selectedRelease && <HealthView releaseScores={releaseScores} />}
+        {selectedTab === 'health' && selectedRelease && (
+          <HealthView releaseScores={releaseScores} crashRates={crashRates} />
+        )}
         {selectedTab === 'anomalies' && selectedRelease && <AnomalyView releaseScores={releaseScores} />}
         {selectedTab === 'pipeline' && selectedRelease && <PipelineView selectedRelease={selectedRelease} />}
         {selectedTab === 'oss' && (
@@ -374,8 +377,10 @@ function MetricBlock({
 
 function HealthView({
   releaseScores,
+  crashRates,
 }: {
   releaseScores: ReleaseAssessment[];
+  crashRates: ReturnType<typeof crashRateOverview>;
 }) {
   return (
     <View style={styles.section}>
@@ -383,6 +388,12 @@ function HealthView({
         <Text style={styles.sectionTitle}>Release health</Text>
         <Text style={styles.sectionHint}>Score blends crashes, startup latency, and event quality.</Text>
       </View>
+      {crashRates && (
+        <View style={styles.releaseStats}>
+          <Stat label="Observed across selection" value={formatPercent(crashRates.observed)} />
+          <Stat label="Baseline across selection" value={formatPercent(crashRates.baseline)} />
+        </View>
+      )}
 
       {releaseScores.map((release) => (
         <View key={release.id} style={styles.releaseCard}>
