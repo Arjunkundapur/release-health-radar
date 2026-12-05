@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import type { DimensionValue } from 'react-native';
 import { pipelineChecks } from './pipeline-health';
-import { assessRelease, crashRateOverview, rolloutRules } from './release-health';
+import { assessRelease, crashRateOverview, rankReleaseRisk, rolloutRules } from './release-health';
 import type { PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
 import { summarizeWorkflowRuns, workflowTiming } from './workflow-health';
 
@@ -239,13 +239,11 @@ function summarizeReleases(platform: PlatformFilter) {
     .filter((release) => platform === 'All' || release.platform === platform)
     .map(assessRelease);
 
-  const rankedReleases = [...matchingReleases].sort((left, right) => {
-    const risk = { healthy: 0, watch: 1, pause: 2 };
-    return risk[right.status] - risk[left.status] || left.score - right.score;
-  });
+  const rankedReleases = rankReleaseRisk(matchingReleases);
 
   return {
     releaseScores: matchingReleases,
+    anomalies: rankedReleases.filter((release) => release.status !== 'healthy'),
     selectedRelease: rankedReleases[0],
     sessions: matchingReleases.reduce((total, release) => total + release.sessions, 0),
     crashRates: crashRateOverview(matchingReleases),
@@ -264,7 +262,7 @@ export default function App() {
   const [ossRefreshKey, setOssRefreshKey] = useState(0);
   const expoOssState = useExpoOssData(ossRefreshKey, selectedTab === 'oss');
   const showingLiveData = selectedTab === 'oss';
-  const { releaseScores, selectedRelease, sessions, crashRates } = useMemo(
+  const { releaseScores, selectedRelease, sessions, crashRates, anomalies } = useMemo(
     () => summarizeReleases(platform),
     [platform],
   );
@@ -345,7 +343,7 @@ export default function App() {
         {selectedTab === 'health' && selectedRelease && (
           <HealthView releaseScores={releaseScores} crashRates={crashRates} />
         )}
-        {selectedTab === 'anomalies' && selectedRelease && <AnomalyView releaseScores={releaseScores} />}
+        {selectedTab === 'anomalies' && selectedRelease && <AnomalyView anomalies={anomalies} />}
         {selectedTab === 'pipeline' && selectedRelease && <PipelineView selectedRelease={selectedRelease} />}
         {selectedTab === 'oss' && (
           <ExpoOssView state={expoOssState} onRefresh={() => setOssRefreshKey((key) => key + 1)} />
@@ -436,22 +434,10 @@ function HealthView({
 }
 
 function AnomalyView({
-  releaseScores,
+  anomalies,
 }: {
-  releaseScores: ReleaseAssessment[];
+  anomalies: ReleaseAssessment[];
 }) {
-  const anomalies = releaseScores
-    .filter((release) => release.status !== 'healthy')
-    .map((release) => ({
-      id: release.id,
-      title:
-        release.status === 'pause'
-          ? `${release.platform} rollout crossed rollback threshold`
-          : `${release.platform} release needs monitoring`,
-      body: release.recommendation,
-      severity: release.status,
-    }));
-
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
@@ -463,12 +449,17 @@ function AnomalyView({
         <Text style={styles.sectionHint}>No rollout anomalies for the selected platform.</Text>
       )}
 
-      {anomalies.map((anomaly) => (
-        <View key={anomaly.id} style={styles.anomalyRow}>
-          <View style={[styles.severityRail, { backgroundColor: statusColor(anomaly.severity) }]} />
+      {anomalies.map((release) => (
+        <View key={release.id} style={styles.anomalyRow}>
+          <View style={[styles.severityRail, { backgroundColor: statusColor(release.status) }]} />
           <View style={styles.anomalyContent}>
-            <Text style={styles.anomalyTitle}>{anomaly.title}</Text>
-            <Text style={styles.anomalyBody}>{anomaly.body}</Text>
+            <Text style={styles.anomalyTitle}>
+              {release.label} on {release.platform} · {release.status === 'pause' ? 'Pause rollout' : 'Monitor release'}
+            </Text>
+            <Text style={styles.sectionHint}>
+              {release.channel} · {release.rollout}% rollout · {formatNumber(release.sessions)} sessions
+            </Text>
+            <Text style={styles.anomalyBody}>{release.recommendation}</Text>
           </View>
         </View>
       ))}

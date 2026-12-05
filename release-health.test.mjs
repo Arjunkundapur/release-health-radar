@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assessRelease, crashRateOverview } from './release-health.ts';
+import { assessRelease, crashRateOverview, rankReleaseRisk } from './release-health.ts';
 
 test('weights observed and baseline crash rates by session volume', () => {
   const lowVolume = { sessions: 100, crashes: 5, baselineCrashRate: 0.02 };
@@ -31,6 +31,18 @@ const release = {
   duplicateEvents: 0,
   lateEvents: 0,
 };
+
+test('ranks pause alerts before watch alerts and keeps lower scores first within a severity', () => {
+  const stable = assessRelease(release);
+  const watch = assessRelease({ ...release, crashes: 151, rollout: 10 });
+  const crashPause = assessRelease({ ...release, crashes: 151 });
+  const scorePause = assessRelease({ ...release, p95StartupMs: 3300 });
+  const original = [stable, watch, crashPause, scorePause];
+
+  assert.deepEqual(rankReleaseRisk(original), [scorePause, crashPause, watch, stable]);
+  assert.deepEqual(original, [stable, watch, crashPause, scorePause]);
+  assert.deepEqual(rankReleaseRisk([]), []);
+});
 
 test('recommends continuing a stable release', () => {
   const assessment = assessRelease(release);
