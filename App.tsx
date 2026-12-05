@@ -15,7 +15,7 @@ import type { DimensionValue } from 'react-native';
 import { pipelineChecks } from './pipeline-health';
 import { assessRelease, crashRateOverview, rolloutRules } from './release-health';
 import type { PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
-import { summarizeWorkflowRuns } from './workflow-health';
+import { summarizeWorkflowRuns, workflowTiming } from './workflow-health';
 
 type PlatformFilter = 'All' | PlatformName;
 type TabKey = 'health' | 'anomalies' | 'pipeline' | 'oss';
@@ -35,6 +35,7 @@ type GitHubWorkflowRun = {
   conclusion: string | null;
   head_branch: string;
   created_at: string;
+  run_started_at?: string | null;
   updated_at: string;
   html_url: string;
 };
@@ -218,8 +219,7 @@ function formatRelativeTime(value: string) {
   return `${Math.round(elapsedHours / 24)}d ago`;
 }
 
-function formatDuration(start: string, end: string) {
-  const seconds = Math.max(0, Math.round((new Date(end).getTime() - new Date(start).getTime()) / 1000));
+function formatDuration(seconds: number) {
   if (seconds < 60) return `${seconds}s`;
   return `${Math.round(seconds / 60)}m`;
 }
@@ -612,6 +612,7 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
 
       {visibleRuns.map((run) => {
         const outcome = run.conclusion ?? run.status;
+        const timing = workflowTiming(run, fetchedAt);
         const successful = outcome === 'success';
         const active = outcome === 'in_progress' || outcome === 'queued';
         return (
@@ -621,8 +622,8 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
                 {run.name}
               </Text>
               <Text numberOfLines={1} style={styles.ossRowMeta}>
-                {run.head_branch} | {formatRelativeTime(run.created_at)} |{' '}
-                {formatDuration(run.created_at, run.updated_at)}
+                {run.head_branch} | {formatRelativeTime(run.created_at)}
+                {timing && ` | ${formatDuration(timing.seconds)} ${timing.kind === 'elapsed' ? 'elapsed at refresh' : 'runtime (est.)'}`}
               </Text>
             </View>
             <View

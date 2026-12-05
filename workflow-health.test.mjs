@@ -1,6 +1,32 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { summarizeWorkflowRuns } from './workflow-health.ts';
+import { summarizeWorkflowRuns, workflowTiming } from './workflow-health.ts';
+
+const timingSample = {
+  status: 'completed',
+  created_at: '2026-12-05T08:00:00Z',
+  run_started_at: '2026-12-05T08:12:00Z',
+  updated_at: '2026-12-05T08:14:00Z',
+};
+const fetchedAt = '2026-12-05T08:17:00Z';
+
+test('estimates completed runtime from the start of the attempt without queue time', () => {
+  assert.deepEqual(workflowTiming(timingSample, fetchedAt), { kind: 'runtime', seconds: 120 });
+});
+
+test('uses the refresh time for the elapsed time of an in-progress run', () => {
+  assert.deepEqual(workflowTiming({ ...timingSample, status: 'in_progress' }, fetchedAt), {
+    kind: 'elapsed',
+    seconds: 300,
+  });
+});
+
+test('omits timing for queued runs and missing, invalid, or reversed timestamps', () => {
+  assert.equal(workflowTiming({ ...timingSample, status: 'queued' }, fetchedAt), null);
+  assert.equal(workflowTiming({ ...timingSample, run_started_at: null }, fetchedAt), null);
+  assert.equal(workflowTiming({ ...timingSample, updated_at: 'invalid' }, fetchedAt), null);
+  assert.equal(workflowTiming({ ...timingSample, updated_at: timingSample.created_at }, fetchedAt), null);
+});
 
 const completed = (conclusion) => ({ status: 'completed', conclusion });
 
