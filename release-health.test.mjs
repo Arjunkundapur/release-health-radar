@@ -51,6 +51,24 @@ test('recommends continuing a stable release', () => {
   assert.match(assessment.recommendation, /^Continue rollout/);
 });
 
+test('holds the rollout and leaves metrics unavailable without a valid session sample', () => {
+  for (const sessions of [0, -1, Infinity, NaN]) {
+    const assessment = assessRelease({ ...release, sessions });
+    assert.equal(assessment.status, 'watch');
+    assert.equal(assessment.crash, null);
+    assert.equal(assessment.quality, null);
+    assert.equal(assessment.score, null);
+    assert.match(assessment.recommendation, /Hold rollout until session telemetry is available/);
+  }
+});
+
+test('keeps missing-telemetry holds below watches with measured health scores', () => {
+  const missing = assessRelease({ ...release, sessions: 0 });
+  const measured = assessRelease({ ...release, crashes: 121 });
+  assert.equal(measured.status, 'watch');
+  assert.deepEqual(rankReleaseRisk([missing, measured]), [measured, missing]);
+});
+
 test('caps the health score at 100 when crashes are below baseline', () => {
   assert.equal(assessRelease({ ...release, crashes: 20 }).score, 100);
 });
