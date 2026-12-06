@@ -32,12 +32,42 @@ export function workflowTiming(run: WorkflowTimestamps, fetchedAt: string) {
   if (!run.run_started_at || (run.status !== 'completed' && run.status !== 'in_progress')) return null;
 
   const complete = run.status === 'completed';
-  const start = Date.parse(run.run_started_at);
-  const end = Date.parse(complete ? run.updated_at : fetchedAt);
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return null;
+  const seconds = durationSeconds(run.run_started_at, complete ? run.updated_at : fetchedAt);
+  if (seconds === null) return null;
 
   return {
     kind: complete ? 'runtime' : 'elapsed',
-    seconds: Math.round((end - start) / 1000),
+    seconds,
   } as const;
+}
+
+export function summarizeWorkflowRuntimes(runs: readonly (WorkflowRunOutcome & WorkflowTimestamps)[]) {
+  const durations: number[] = [];
+
+  for (const run of runs) {
+    if (run.status !== 'completed' || !run.run_started_at ||
+      (run.conclusion !== 'success' && (run.conclusion === null || !failureConclusions.has(run.conclusion)))) continue;
+    const seconds = durationSeconds(run.run_started_at, run.updated_at);
+    if (seconds !== null) durations.push(seconds);
+  }
+
+  const count = durations.length;
+  if (count === 0) return null;
+
+  durations.sort((left, right) => left - right);
+  const lowerMiddle = durations[Math.floor((count - 1) / 2)];
+  const upperMiddle = durations[Math.floor(count / 2)];
+  return {
+    count,
+    medianSeconds: Math.round((lowerMiddle + upperMiddle) / 2),
+    p90Seconds: durations[Math.ceil(count * 0.9) - 1],
+  };
+}
+
+function durationSeconds(startTime: string, endTime: string) {
+  const start = Date.parse(startTime);
+  const end = Date.parse(endTime);
+  return Number.isFinite(start) && Number.isFinite(end) && end >= start
+    ? Math.round((end - start) / 1000)
+    : null;
 }
