@@ -15,7 +15,7 @@ import type { DimensionValue } from 'react-native';
 import { pipelineChecks, selectPipelineRelease } from './pipeline-health';
 import { assessRelease, crashRateOverview, rankReleaseRisk, rolloutRules } from './release-health';
 import type { PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
-import { summarizeWorkflowRuns, workflowTiming } from './workflow-health';
+import { summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health';
 
 type PlatformFilter = 'All' | PlatformName;
 type TabKey = 'health' | 'anomalies' | 'pipeline' | 'oss';
@@ -593,6 +593,7 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
 
   const { repository, workflowRuns, commits, fetchedAt } = state.data;
   const { passed, failed, successRate } = summarizeWorkflowRuns(workflowRuns);
+  const runtimes = summarizeWorkflowRuntimes(workflowRuns);
   const visibleRuns = workflowRuns.filter((run) => run.conclusion !== 'skipped').slice(0, 5);
 
   return (
@@ -623,6 +624,13 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
           label="Repository push"
           value={formatRelativeTime(repository.pushed_at)}
           detail={`${formatNumber(repository.open_issues_count)} open issues + PRs`}
+        />
+        <MetricBlock
+          label="Median CI runtime"
+          value={runtimes ? formatDuration(runtimes.medianSeconds) : 'n/a'}
+          detail={runtimes
+            ? `90th percentile ${formatDuration(runtimes.p90Seconds)} · ${runtimes.count} timed runs`
+            : 'No usable completed run timings'}
         />
       </View>
 

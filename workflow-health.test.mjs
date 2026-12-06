@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { summarizeWorkflowRuns, workflowTiming } from './workflow-health.ts';
+import { summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health.ts';
 
 const timingSample = {
   status: 'completed',
@@ -9,6 +9,29 @@ const timingSample = {
   updated_at: '2026-12-05T08:14:00Z',
 };
 const fetchedAt = '2026-12-05T08:17:00Z';
+
+const runtimeSample = (seconds, conclusion = 'success') => ({
+  ...timingSample,
+  conclusion,
+  updated_at: new Date(Date.parse(timingSample.run_started_at) + seconds * 1000).toISOString(),
+});
+
+test('summarizes completed pass/fail timings with an even-sample median and nearest-rank p90', () => {
+  const sample = [runtimeSample(600, 'timed_out'), runtimeSample(30), runtimeSample(90, 'failure'), runtimeSample(120)];
+  assert.deepEqual(summarizeWorkflowRuntimes(sample), { count: 4, medianSeconds: 105, p90Seconds: 600 });
+});
+
+test('leaves queue time, cancellations, in-progress runs, and invalid timings out of the sample', () => {
+  const valid = runtimeSample(120);
+  const excluded = [
+    runtimeSample(10, 'cancelled'),
+    { ...runtimeSample(40), status: 'in_progress' },
+    { ...runtimeSample(40), run_started_at: null },
+    { ...runtimeSample(40), updated_at: 'invalid' },
+  ];
+  assert.equal(summarizeWorkflowRuntimes(excluded), null);
+  assert.deepEqual(summarizeWorkflowRuntimes([valid, ...excluded]), { count: 1, medianSeconds: 120, p90Seconds: 120 });
+});
 
 test('estimates completed runtime from the start of the attempt without queue time', () => {
   assert.deepEqual(workflowTiming(timingSample, fetchedAt), { kind: 'runtime', seconds: 120 });
