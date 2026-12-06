@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native';
 import type { DimensionValue } from 'react-native';
-import { pipelineChecks } from './pipeline-health';
+import { pipelineChecks, selectPipelineRelease } from './pipeline-health';
 import { assessRelease, crashRateOverview, rankReleaseRisk, rolloutRules } from './release-health';
 import type { PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
 import { summarizeWorkflowRuns, workflowTiming } from './workflow-health';
@@ -243,6 +243,7 @@ function summarizeReleases(platform: PlatformFilter) {
 
   return {
     releaseScores: matchingReleases,
+    rankedReleases,
     anomalies: rankedReleases.filter((release) => release.status !== 'healthy'),
     selectedRelease: rankedReleases[0],
     sessions: matchingReleases.reduce((total, release) => total + release.sessions, 0),
@@ -259,13 +260,15 @@ const rolloutActions: Record<ReleaseStatus, string> = {
 export default function App() {
   const [selectedTab, setSelectedTab] = useState<TabKey>('health');
   const [platform, setPlatform] = useState<PlatformFilter>('All');
+  const [pipelineReleaseId, setPipelineReleaseId] = useState<string | null>(null);
   const [ossRefreshKey, setOssRefreshKey] = useState(0);
   const expoOssState = useExpoOssData(ossRefreshKey, selectedTab === 'oss');
   const showingLiveData = selectedTab === 'oss';
-  const { releaseScores, selectedRelease, sessions, crashRates, anomalies } = useMemo(
+  const { releaseScores, rankedReleases, selectedRelease, sessions, crashRates, anomalies } = useMemo(
     () => summarizeReleases(platform),
     [platform],
   );
+  const pipelineRelease = selectPipelineRelease(rankedReleases, pipelineReleaseId);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -344,7 +347,13 @@ export default function App() {
           <HealthView releaseScores={releaseScores} crashRates={crashRates} />
         )}
         {selectedTab === 'anomalies' && selectedRelease && <AnomalyView anomalies={anomalies} />}
-        {selectedTab === 'pipeline' && selectedRelease && <PipelineView selectedRelease={selectedRelease} />}
+        {selectedTab === 'pipeline' && pipelineRelease && (
+          <PipelineView
+            selectedRelease={pipelineRelease}
+            choices={rankedReleases}
+            onSelect={setPipelineReleaseId}
+          />
+        )}
         {selectedTab === 'oss' && (
           <ExpoOssView state={expoOssState} onRefresh={() => setOssRefreshKey((key) => key + 1)} />
         )}
@@ -481,7 +490,15 @@ function AnomalyView({
   );
 }
 
-function PipelineView({ selectedRelease }: { selectedRelease: ReleaseAssessment }) {
+function PipelineView({
+  selectedRelease,
+  choices,
+  onSelect,
+}: {
+  selectedRelease: ReleaseAssessment;
+  choices: ReleaseAssessment[];
+  onSelect: (id: string) => void;
+}) {
   const validationRows = pipelineChecks(selectedRelease);
 
   return (
@@ -492,6 +509,28 @@ function PipelineView({ selectedRelease }: { selectedRelease: ReleaseAssessment 
           {selectedRelease.label} on {selectedRelease.platform} · {formatNumber(selectedRelease.sessions)} sessions
         </Text>
       </View>
+
+      {choices.length > 1 && (
+        <View style={styles.tabBar}>
+          {choices.map((release) => {
+            const selected = release.id === selectedRelease.id;
+            return (
+              <Pressable
+                key={release.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${release.label} on ${release.platform}`}
+                accessibilityState={{ selected }}
+                onPress={() => onSelect(release.id)}
+                style={[styles.tabButton, selected && styles.tabButtonActive]}
+              >
+                <Text style={[styles.tabText, selected && styles.tabTextActive]}>
+                  {release.label} · {release.platform}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
 
       <View style={styles.pipeline}>
         {['App event', 'Validator', 'Dedupe', 'Aggregator', 'Decision'].map((step, index) => (

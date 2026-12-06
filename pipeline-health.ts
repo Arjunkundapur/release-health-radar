@@ -8,6 +8,13 @@ const checks = [
 
 type PipelineSample = Pick<Release, 'sessions' | (typeof checks)[number]['key']>;
 
+export function selectPipelineRelease<T extends Pick<Release, 'id'>>(
+  rankedReleases: readonly T[],
+  preferredId: string | null,
+): T | undefined {
+  return rankedReleases.find((release) => release.id === preferredId) ?? rankedReleases[0];
+}
+
 export function pipelineChecks(sample: PipelineSample) {
   return checks.map(({ key, label, limit }) => {
     const count = sample[key];
