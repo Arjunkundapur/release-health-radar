@@ -17,9 +17,9 @@ export type Release = {
 };
 
 export type ReleaseAssessment = Release & {
-  crash: number;
-  quality: number;
-  score: number;
+  crash: number | null;
+  quality: number | null;
+  score: number | null;
   status: ReleaseStatus;
   recommendation: string;
 };
@@ -28,7 +28,7 @@ const statusRisk: Record<ReleaseStatus, number> = { healthy: 0, watch: 1, pause:
 
 export function rankReleaseRisk(releases: readonly ReleaseAssessment[]) {
   return [...releases].sort((left, right) =>
-    statusRisk[right.status] - statusRisk[left.status] || left.score - right.score,
+    statusRisk[right.status] - statusRisk[left.status] || (left.score ?? 101) - (right.score ?? 101),
   );
 }
 
@@ -48,7 +48,7 @@ export function crashRateOverview(releases: readonly CrashSample[]) {
   let expectedCrashes = 0;
 
   for (const release of releases) {
-    if (release.sessions <= 0) continue;
+    if (!hasSessionSample(release.sessions)) continue;
     sessions += release.sessions;
     observedCrashes += release.crashes;
     expectedCrashes += release.sessions * release.baselineCrashRate;
@@ -61,6 +61,17 @@ export function crashRateOverview(releases: readonly CrashSample[]) {
 }
 
 export function assessRelease(release: Release): ReleaseAssessment {
+  if (!hasSessionSample(release.sessions)) {
+    return {
+      ...release,
+      crash: null,
+      quality: null,
+      score: null,
+      status: 'watch',
+      recommendation: 'Hold rollout until session telemetry is available.',
+    };
+  }
+
   const crash = release.crashes / release.sessions;
   const crashLift = crash / release.baselineCrashRate;
   const badEvents = release.schemaErrors + release.duplicateEvents + release.lateEvents;
@@ -71,6 +82,10 @@ export function assessRelease(release: Release): ReleaseAssessment {
   const decision = rolloutDecision(release, crashLift, score);
 
   return { ...release, crash, quality, score, ...decision };
+}
+
+function hasSessionSample(sessions: number) {
+  return Number.isFinite(sessions) && sessions > 0;
 }
 
 function rolloutDecision(release: Release, crashLift: number, score: number): {

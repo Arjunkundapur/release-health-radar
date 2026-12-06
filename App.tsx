@@ -411,22 +411,28 @@ function HealthView({
             </View>
           </View>
 
-          <View style={styles.scoreRow}>
-            <View style={styles.scoreBadge}>
-              <Text style={styles.scoreValue}>{release.score}</Text>
-              <Text style={styles.scoreLabel}>health</Text>
-            </View>
-            <View style={styles.scoreDetails}>
-              <Bar label="Crash rate" value={release.crash} max={0.014} color={statusColor(release.status)} />
-              <Bar label="Baseline" value={release.baselineCrashRate} max={0.014} color="#52708f" muted />
-            </View>
-          </View>
+          {release.crash === null ? (
+            <Text style={styles.sectionHint}>Session telemetry is unavailable. A health score cannot be calculated.</Text>
+          ) : (
+            <>
+              <View style={styles.scoreRow}>
+                <View style={styles.scoreBadge}>
+                  <Text style={styles.scoreValue}>{release.score}</Text>
+                  <Text style={styles.scoreLabel}>health</Text>
+                </View>
+                <View style={styles.scoreDetails}>
+                  <Bar label="Crash rate" value={release.crash} max={0.014} color={statusColor(release.status)} />
+                  <Bar label="Baseline" value={release.baselineCrashRate} max={0.014} color="#52708f" muted />
+                </View>
+              </View>
 
-          <View style={styles.releaseStats}>
-            <Stat label="Crash rate" value={formatPercent(release.crash)} />
-            <Stat label="p95 startup" value={`${release.p95StartupMs}ms`} />
-            <Stat label="Data quality" value={`${release.quality}/100`} />
-          </View>
+              <View style={styles.releaseStats}>
+                <Stat label="Crash rate" value={formatPercent(release.crash)} />
+                <Stat label="p95 startup" value={`${release.p95StartupMs}ms`} />
+                <Stat label="Data quality" value={`${release.quality}/100`} />
+              </View>
+            </>
+          )}
         </View>
       ))}
     </View>
