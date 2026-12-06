@@ -1,6 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { pipelineChecks } from './pipeline-health.ts';
+import { pipelineChecks, selectPipelineRelease } from './pipeline-health.ts';
+
+test('uses the highest-risk release by default and lets the user inspect another release', () => {
+  const highestRisk = { id: 'latest-android' };
+  const older = { id: 'older-ios' };
+  assert.equal(selectPipelineRelease([highestRisk, older], null), highestRisk);
+  assert.equal(selectPipelineRelease([highestRisk, older], older.id), older);
+});
+
+test('falls back within the visible platform when a saved selection is outside it', () => {
+  const visible = { id: 'latest-ios' };
+  assert.equal(selectPipelineRelease([visible], 'latest-android'), visible);
+  assert.equal(selectPipelineRelease([], 'latest-android'), undefined);
+});
 
 const atLimits = { sessions: 10000, schemaErrors: 40, duplicateEvents: 120, lateEvents: 260 };
 
