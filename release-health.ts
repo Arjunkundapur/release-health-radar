@@ -42,6 +42,18 @@ export const rolloutRules = {
 
 type CrashSample = Pick<Release, 'sessions' | 'crashes' | 'baselineCrashRate'>;
 
+export function crashBaselineGap(release: CrashSample) {
+  if (!hasSessionSample(release.sessions) || !Number.isFinite(release.baselineCrashRate) ||
+    release.baselineCrashRate < 0 || release.baselineCrashRate > 1) return null;
+
+  const expectedCrashes = release.sessions * release.baselineCrashRate;
+  return {
+    observedCrashes: release.crashes,
+    expectedCrashes,
+    percentagePoints: ((release.crashes - expectedCrashes) / release.sessions) * 100,
+  };
+}
+
 export function crashRateOverview(releases: readonly CrashSample[]) {
   let sessions = 0;
   let observedCrashes = 0;
