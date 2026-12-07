@@ -5,6 +5,19 @@ type WorkflowRunOutcome = {
 
 const failureConclusions = new Set(['failure', 'startup_failure', 'timed_out']);
 
+export function formatRelativeTime(timestamp: string, now = Date.now()) {
+  const time = Date.parse(timestamp);
+  if (!Number.isFinite(time) || time > now) return 'time unavailable';
+
+  const minutes = Math.floor((now - time) / 60_000);
+  if (minutes === 0) return 'just now';
+  if (minutes < 60) return `${minutes}m ago`;
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
+}
+
 export function summarizeWorkflowRuns(runs: readonly WorkflowRunOutcome[]) {
   let passed = 0;
   let failed = 0;
