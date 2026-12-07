@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import type { DimensionValue } from 'react-native';
 import { pipelineChecks, selectPipelineRelease } from './pipeline-health';
-import { assessRelease, crashRateOverview, rankReleaseRisk, rolloutRules } from './release-health';
+import { assessRelease, crashBaselineGap, crashRateOverview, rankReleaseRisk, rolloutRules } from './release-health';
 import type { PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
 import { summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health';
 
@@ -440,10 +440,26 @@ function HealthView({
                 <Stat label="p95 startup" value={`${release.p95StartupMs}ms`} />
                 <Stat label="Data quality" value={`${release.quality}/100`} />
               </View>
+              <CrashBaselineStats release={release} />
             </>
           )}
         </View>
       ))}
+    </View>
+  );
+}
+
+function CrashBaselineStats({ release }: { release: ReleaseAssessment }) {
+  const gap = crashBaselineGap(release);
+  if (gap === null) return null;
+
+  const points = Math.round(gap.percentagePoints * 100) / 100;
+  const expected = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(gap.expectedCrashes);
+  return (
+    <View style={styles.releaseStats}>
+      <Stat label="Observed crashes" value={formatNumber(gap.observedCrashes)} />
+      <Stat label="Expected at baseline" value={expected} />
+      <Stat label="Crash-rate gap" value={`${points > 0 ? '+' : ''}${points.toFixed(2)} pp`} />
     </View>
   );
 }

@@ -1,6 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assessRelease, crashRateOverview, rankReleaseRisk } from './release-health.ts';
+import { assessRelease, crashBaselineGap, crashRateOverview, rankReleaseRisk } from './release-health.ts';
+
+test('compares observed crashes with exposure-adjusted expectations', () => {
+  const sample = { sessions: 1000, crashes: 20, baselineCrashRate: 0.015 };
+  assert.deepEqual(crashBaselineGap(sample), { observedCrashes: 20, expectedCrashes: 15, percentagePoints: 0.5 });
+  assert.equal(crashBaselineGap({ ...sample, crashes: 10 }).percentagePoints, -0.5);
+  assert.equal(crashBaselineGap({ ...sample, crashes: 15 }).percentagePoints, 0);
+});
+
+test('leaves the baseline gap unavailable when exposure or baseline is invalid', () => {
+  assert.equal(crashBaselineGap({ sessions: 0, crashes: 0, baselineCrashRate: 0.01 }), null);
+  assert.equal(crashBaselineGap({ sessions: 100, crashes: 0, baselineCrashRate: NaN }), null);
+});
 
 test('weights observed and baseline crash rates by session volume', () => {
   const lowVolume = { sessions: 100, crashes: 5, baselineCrashRate: 0.02 };
