@@ -1,6 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health.ts';
+import { formatRelativeTime, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health.ts';
+
+test('reports only elapsed whole units at minute, hour, and day boundaries', () => {
+  const now = Date.parse('2026-12-07T12:00:00Z');
+  const age = (seconds) => formatRelativeTime(new Date(now - seconds * 1000).toISOString(), now);
+  assert.equal(age(59), 'just now');
+  assert.equal(age(60), '1m ago');
+  assert.equal(age(3599), '59m ago');
+  assert.equal(age(3600), '1h ago');
+  assert.equal(age(86399), '23h ago');
+  assert.equal(age(86400), '1d ago');
+});
+
+test('handles invalid and future timestamps explicitly', () => {
+  assert.equal(formatRelativeTime('invalid', 0), 'time unavailable');
+  assert.equal(formatRelativeTime('2026-12-07T12:00:00Z', 0), 'time unavailable');
+});
 
 const timingSample = {
   status: 'completed',
