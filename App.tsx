@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import type { DimensionValue } from 'react-native';
+import { createSignalRequest } from './signal-request';
 import { pipelineChecks, selectPipelineRelease } from './pipeline-health';
 import { assessRelease, crashBaselineGap, crashRateOverview, rankReleaseRisk, rolloutRules } from './release-health';
 import type { PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
@@ -141,18 +142,19 @@ function useExpoOssData(refreshKey: number, enabled: boolean): ExpoOssState {
     if (!enabled) return;
 
     let active = true;
+    const request = createSignalRequest();
 
     async function load() {
       setState((current) => ({ ...current, loading: true, error: null }));
 
       try {
         const [repositoryResponse, workflowsResponse, commitsResponse] = await Promise.all([
-          fetch(GITHUB_API_ROOT, { headers: { Accept: 'application/vnd.github+json' } }),
+          fetch(GITHUB_API_ROOT, request.options),
           fetch(`${GITHUB_API_ROOT}/actions/runs?per_page=30`, {
-            headers: { Accept: 'application/vnd.github+json' },
+            ...request.options,
           }),
           fetch(`${GITHUB_API_ROOT}/commits?per_page=8`, {
-            headers: { Accept: 'application/vnd.github+json' },
+            ...request.options,
           }),
         ]);
 
@@ -183,15 +185,20 @@ function useExpoOssData(refreshKey: number, enabled: boolean): ExpoOssState {
           setState((current) => ({
             ...current,
             loading: false,
-            error: error instanceof Error ? error.message : 'Unable to load expo/expo data.',
+            error: request.didTimeOut()
+              ? 'GitHub did not respond in time. Try refreshing again.'
+              : error instanceof Error ? error.message : 'Unable to load expo/expo data.',
           }));
         }
+      } finally {
+        request.cancel();
       }
     }
 
     load();
     return () => {
       active = false;
+      request.cancel();
     };
   }, [enabled, refreshKey]);
 
