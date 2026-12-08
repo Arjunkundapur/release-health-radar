@@ -79,12 +79,12 @@ test('uses only passes and failures to calculate the rate in a mixed sample', ()
     completed('neutral'),
     { status: 'in_progress', conclusion: null },
   ];
-  assert.deepEqual(summarizeWorkflowRuns(runs), { passed: 2, failed: 1, successRate: 2 / 3 });
+  assert.deepEqual(summarizeWorkflowRuns(runs), { passed: 2, failed: 1, unfinished: 1, excluded: 3, successRate: 2 / 3 });
 });
 
 test('counts timeouts and startup failures even when nobody passes', () => {
   const runs = [completed('timed_out'), completed('startup_failure')];
-  assert.deepEqual(summarizeWorkflowRuns(runs), { passed: 0, failed: 2, successRate: 0 });
+  assert.deepEqual(summarizeWorkflowRuns(runs), { passed: 0, failed: 2, unfinished: 0, excluded: 0, successRate: 0 });
 });
 
 test('reports an unavailable rate for an empty sample or a sample without pass/fail outcomes', () => {
@@ -94,12 +94,12 @@ test('reports an unavailable rate for an empty sample or a sample without pass/f
     completed(null),
     { status: 'queued', conclusion: null },
   ];
-  const unavailable = { passed: 0, failed: 0, successRate: null };
+  const unavailable = { passed: 0, failed: 0, unfinished: 0, excluded: 0, successRate: null };
   assert.deepEqual(summarizeWorkflowRuns([]), unavailable);
-  assert.deepEqual(summarizeWorkflowRuns(runs), unavailable);
+  assert.deepEqual(summarizeWorkflowRuns(runs), { ...unavailable, unfinished: 1, excluded: 3 });
 });
 
 test('reports a perfect rate when every decisive run passes', () => {
   const runs = [completed('success'), completed('cancelled')];
-  assert.deepEqual(summarizeWorkflowRuns(runs), { passed: 1, failed: 0, successRate: 1 });
+  assert.deepEqual(summarizeWorkflowRuns(runs), { passed: 1, failed: 0, unfinished: 0, excluded: 1, successRate: 1 });
 });

@@ -609,7 +609,7 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
   }
 
   const { repository, workflowRuns, commits, fetchedAt } = state.data;
-  const { passed, failed, successRate } = summarizeWorkflowRuns(workflowRuns);
+  const { passed, failed, unfinished, excluded, successRate } = summarizeWorkflowRuns(workflowRuns);
   const runtimes = summarizeWorkflowRuntimes(workflowRuns);
   const visibleRuns = workflowRuns.filter((run) => run.conclusion !== 'skipped').slice(0, 5);
 
@@ -635,7 +635,7 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
         <MetricBlock
           label="CI success"
           value={successRate === null ? 'n/a' : `${Math.round(successRate * 100)}%`}
-          detail={successRate === null ? 'No pass/fail outcomes' : `${passed} passed · ${failed} failed`}
+          detail={`${passed} passed · ${failed} failed\n${unfinished} unfinished · ${excluded} excluded`}
         />
         <MetricBlock
           label="Repository push"
