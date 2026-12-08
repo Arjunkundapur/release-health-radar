@@ -424,12 +424,14 @@ function HealthView({
             <>
               <View style={styles.scoreRow}>
                 <View style={styles.scoreBadge}>
-                  <Text style={styles.scoreValue}>{release.score}</Text>
+                  <Text style={styles.scoreValue}>{release.score ?? 'n/a'}</Text>
                   <Text style={styles.scoreLabel}>health</Text>
                 </View>
                 <View style={styles.scoreDetails}>
                   <Bar label="Crash rate" value={release.crash} max={0.014} color={statusColor(release.status)} />
-                  <Bar label="Baseline" value={release.baselineCrashRate} max={0.014} color="#52708f" muted />
+                  {release.score !== null && (
+                    <Bar label="Baseline" value={release.baselineCrashRate} max={0.014} color="#52708f" muted />
+                  )}
                 </View>
               </View>
 
@@ -438,6 +440,7 @@ function HealthView({
                 <Stat label="p95 startup" value={`${release.p95StartupMs}ms`} />
                 <Stat label="Data quality" value={`${release.quality}/100`} />
               </View>
+              {release.score === null && <Text style={styles.sectionHint}>{release.recommendation}</Text>}
               <CrashBaselineStats release={release} />
             </>
           )}
