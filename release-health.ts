@@ -43,8 +43,7 @@ export const rolloutRules = {
 type CrashSample = Pick<Release, 'sessions' | 'crashes' | 'baselineCrashRate'>;
 
 export function crashBaselineGap(release: CrashSample) {
-  if (!hasSessionSample(release.sessions) || !Number.isFinite(release.baselineCrashRate) ||
-    release.baselineCrashRate < 0 || release.baselineCrashRate > 1) return null;
+  if (!hasSessionSample(release.sessions) || !hasValidBaseline(release.baselineCrashRate)) return null;
 
   const expectedCrashes = release.sessions * release.baselineCrashRate;
   return {
@@ -60,7 +59,7 @@ export function crashRateOverview(releases: readonly CrashSample[]) {
   let expectedCrashes = 0;
 
   for (const release of releases) {
-    if (!hasSessionSample(release.sessions)) continue;
+    if (!hasSessionSample(release.sessions) || !hasValidBaseline(release.baselineCrashRate)) continue;
     sessions += release.sessions;
     observedCrashes += release.crashes;
     expectedCrashes += release.sessions * release.baselineCrashRate;
@@ -85,9 +84,20 @@ export function assessRelease(release: Release): ReleaseAssessment {
   }
 
   const crash = release.crashes / release.sessions;
-  const crashLift = crash / release.baselineCrashRate;
   const badEvents = release.schemaErrors + release.duplicateEvents + release.lateEvents;
   const quality = Math.round(100 - Math.min(28, (badEvents / release.sessions) * 1200));
+  if (!hasValidBaseline(release.baselineCrashRate) || release.baselineCrashRate === 0) {
+    return {
+      ...release,
+      crash,
+      quality,
+      score: null,
+      status: 'watch',
+      recommendation: 'Hold rollout until a positive crash baseline is available for scoring.',
+    };
+  }
+
+  const crashLift = crash / release.baselineCrashRate;
   const crashPenalty = Math.min(48, (crashLift - 1) * 32);
   const startupPenalty = Math.max(0, (release.p95StartupMs - 1600) / 55);
   const score = Math.min(100, Math.max(0, Math.round(96 - crashPenalty - startupPenalty - (100 - quality) * 0.4)));
@@ -98,6 +108,10 @@ export function assessRelease(release: Release): ReleaseAssessment {
 
 function hasSessionSample(sessions: number) {
   return Number.isFinite(sessions) && sessions > 0;
+}
+
+function hasValidBaseline(rate: number) {
+  return Number.isFinite(rate) && rate >= 0 && rate <= 1;
 }
 
 function rolloutDecision(release: Release, crashLift: number, score: number): {

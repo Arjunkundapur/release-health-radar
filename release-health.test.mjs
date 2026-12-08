@@ -63,6 +63,25 @@ test('recommends continuing a stable release', () => {
   assert.match(assessment.recommendation, /^Continue rollout/);
 });
 
+test('holds without a comparable baseline and preserves measured telemetry', () => {
+  for (const baselineCrashRate of [0, -0.1, 2, NaN, Infinity]) {
+    const assessment = assessRelease({ ...release, baselineCrashRate });
+    assert.equal(assessment.status, 'watch');
+    assert.equal(assessment.crash, 0.01);
+    assert.equal(assessment.quality, 100);
+    assert.equal(assessment.score, null);
+    assert.match(assessment.recommendation, /positive crash baseline/);
+  }
+});
+
+test('compares only paired samples and accepts zero for an absolute baseline gap', () => {
+  const valid = { sessions: 10, crashes: 1, baselineCrashRate: 0 };
+  const invalid = { sessions: 200, crashes: 40, baselineCrashRate: NaN };
+  assert.deepEqual(crashRateOverview([invalid, valid]), { observed: 0.1, baseline: 0 });
+  assert.equal(crashRateOverview([invalid]), null);
+  assert.deepEqual(crashBaselineGap(valid), { observedCrashes: 1, expectedCrashes: 0, percentagePoints: 10 });
+});
+
 test('holds the rollout and leaves metrics unavailable without a valid session sample', () => {
   for (const sessions of [0, -1, Infinity, NaN]) {
     const assessment = assessRelease({ ...release, sessions });
