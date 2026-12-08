@@ -14,7 +14,7 @@ import {
 import type { DimensionValue } from 'react-native';
 import { createSignalRequest } from './signal-request';
 import { pipelineChecks, selectPipelineRelease } from './pipeline-health';
-import { assessRelease, crashBaselineGap, crashRateOverview, rankReleaseRisk, rolloutRules } from './release-health';
+import { assessRelease, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, rankReleaseRisk, rolloutRules } from './release-health';
 import type { PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
 import { formatRelativeTime, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health';
 
@@ -387,6 +387,7 @@ function HealthView({
   releaseScores: ReleaseAssessment[];
   crashRates: ReturnType<typeof crashRateOverview>;
 }) {
+  const barScale = crashBarScale(releaseScores);
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
@@ -428,9 +429,9 @@ function HealthView({
                   <Text style={styles.scoreLabel}>health</Text>
                 </View>
                 <View style={styles.scoreDetails}>
-                  <Bar label="Crash rate" value={release.crash} max={0.014} color={statusColor(release.status)} />
+                  <Bar label="Crash rate" value={release.crash} max={barScale} color={statusColor(release.status)} />
                   {release.score !== null && (
-                    <Bar label="Baseline" value={release.baselineCrashRate} max={0.014} color="#52708f" muted />
+                    <Bar label="Baseline" value={release.baselineCrashRate} max={barScale} color="#52708f" muted />
                   )}
                 </View>
               </View>
@@ -747,7 +748,7 @@ function Bar({
   color: string;
   muted?: boolean;
 }) {
-  const width = `${Math.max(4, Math.min(100, (value / max) * 100))}%` as DimensionValue;
+  const width = crashBarWidth(value, max);
 
   return (
     <View style={styles.barBlock}>

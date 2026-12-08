@@ -42,6 +42,19 @@ export const rolloutRules = {
 
 type CrashSample = Pick<Release, 'sessions' | 'crashes' | 'baselineCrashRate'>;
 
+export function crashBarScale(releases: readonly ReleaseAssessment[]) {
+  const defaultScale = 0.014;
+  return releases.reduce((scale, release) => {
+    const observed = release.crash ?? 0;
+    const baseline = release.score !== null ? release.baselineCrashRate : 0;
+    return Math.max(scale, observed, baseline);
+  }, defaultScale);
+}
+
+export function crashBarWidth(rate: number, scale: number) {
+  return `${Math.max(0, Math.min(100, (rate / scale) * 100))}%` as const;
+}
+
 export function crashBaselineGap(release: CrashSample) {
   if (!hasSessionSample(release.sessions) || !hasValidBaseline(release.baselineCrashRate)) return null;
 

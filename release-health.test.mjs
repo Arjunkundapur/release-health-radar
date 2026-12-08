@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assessRelease, crashBaselineGap, crashRateOverview, rankReleaseRisk } from './release-health.ts';
+import { assessRelease, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, rankReleaseRisk } from './release-health.ts';
 
 test('compares observed crashes with exposure-adjusted expectations', () => {
   const sample = { sessions: 1000, crashes: 20, baselineCrashRate: 0.015 };
@@ -61,6 +61,18 @@ test('recommends continuing a stable release', () => {
   assert.equal(assessment.score, 96);
   assert.equal(assessment.status, 'healthy');
   assert.match(assessment.recommendation, /^Continue rollout/);
+});
+
+test('shares a scale that expands for observed and baseline rates above the floor', () => {
+  const stable = assessRelease(release);
+  const elevated = assessRelease({ ...release, crashes: 400, baselineCrashRate: 0.08 });
+  assert.equal(crashBarScale([]), 0.014);
+  assert.equal(crashBarScale([stable]), 0.014);
+  const scale = crashBarScale([stable, elevated]);
+  assert.equal(scale, 0.08);
+  assert.equal(crashBarWidth(elevated.crash, scale), '50%');
+  assert.equal(crashBarWidth(elevated.baselineCrashRate, scale), '100%');
+  assert.equal(crashBarWidth(0, scale), '0%');
 });
 
 test('holds without a comparable baseline and preserves measured telemetry', () => {
