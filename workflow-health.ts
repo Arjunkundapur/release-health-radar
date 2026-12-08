@@ -21,18 +21,23 @@ export function formatRelativeTime(timestamp: string, now = Date.now()) {
 export function summarizeWorkflowRuns(runs: readonly WorkflowRunOutcome[]) {
   let passed = 0;
   let failed = 0;
+  let unfinished = 0;
+  let excluded = 0;
 
   for (const { status, conclusion } of runs) {
-    if (status !== 'completed' || conclusion === null) continue;
-    if (conclusion === 'success') {
+    if (status !== 'completed') {
+      unfinished += 1;
+    } else if (conclusion === 'success') {
       passed += 1;
-    } else if (failureConclusions.has(conclusion)) {
+    } else if (conclusion !== null && failureConclusions.has(conclusion)) {
       failed += 1;
+    } else {
+      excluded += 1;
     }
   }
 
   const total = passed + failed;
-  return { passed, failed, successRate: total === 0 ? null : passed / total };
+  return { passed, failed, unfinished, excluded, successRate: total === 0 ? null : passed / total };
 }
 
 type WorkflowTimestamps = {
