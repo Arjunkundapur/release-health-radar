@@ -573,7 +573,15 @@ function PipelineView({
             <Text style={[styles.validationValue, row.aboveLimit && styles.validationValueHot]}>
               {row.rate === null ? 'Unavailable' : `${row.rate.toFixed(2)} / 1k`}
             </Text>
-            {row.aboveLimit && <Text style={styles.validationHint}>Above limit</Text>}
+            {row.remainingEvents !== null && (
+              <Text style={styles.validationHint}>
+                {row.remainingEvents > 0
+                  ? `${formatNumber(row.remainingEvents)} events remaining`
+                  : row.remainingEvents < 0
+                    ? `${formatNumber(-row.remainingEvents)} events over budget`
+                    : 'Event budget reached'}
+              </Text>
+            )}
           </View>
         </View>
       ))}
