@@ -18,7 +18,9 @@ export function selectPipelineRelease<T extends Pick<Release, 'id'>>(
 export function pipelineChecks(sample: PipelineSample) {
   return checks.map(({ key, label, limit }) => {
     const count = sample[key];
-    const rate = sample.sessions > 0 ? (count * 1000) / sample.sessions : null;
-    return { label, count, rate, limit, aboveLimit: rate !== null && rate > limit };
+    const hasSessions = Number.isFinite(sample.sessions) && sample.sessions > 0;
+    const rate = hasSessions ? (count * 1000) / sample.sessions : null;
+    const remainingEvents = hasSessions ? Math.floor((limit * sample.sessions) / 1000) - count : null;
+    return { label, count, rate, limit, remainingEvents, aboveLimit: remainingEvents !== null && remainingEvents < 0 };
   });
 }

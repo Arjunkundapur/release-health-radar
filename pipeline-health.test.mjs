@@ -2,6 +2,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { pipelineChecks, selectPipelineRelease } from './pipeline-health.ts';
 
+test('reports whole-event headroom and overshoot at the current exposure', () => {
+  const rows = pipelineChecks({ sessions: 1100, schemaErrors: 5, duplicateEvents: 13, lateEvents: 25 });
+  assert.deepEqual(rows.map(row => row.remainingEvents), [-1, 0, 3]);
+  assert.deepEqual(rows.map(row => row.aboveLimit), [true, false, false]);
+  const missing = pipelineChecks({ sessions: Infinity, schemaErrors: 0, duplicateEvents: 0, lateEvents: 0 });
+  assert.equal(missing[0].remainingEvents, null);
+  assert.equal(missing[0].rate, null);
+});
+
 test('uses the highest-risk release by default and lets the user inspect another release', () => {
   const highestRisk = { id: 'latest-android' };
   const older = { id: 'older-ios' };
