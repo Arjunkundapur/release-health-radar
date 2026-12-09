@@ -420,7 +420,7 @@ function HealthView({
           </View>
 
           {release.crash === null ? (
-            <Text style={styles.sectionHint}>Session telemetry is unavailable. A health score cannot be calculated.</Text>
+            <Text style={styles.sectionHint}>{release.recommendation}</Text>
           ) : (
             <>
               <View style={styles.scoreRow}>

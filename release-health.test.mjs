@@ -63,6 +63,20 @@ test('recommends continuing a stable release', () => {
   assert.match(assessment.recommendation, /^Continue rollout/);
 });
 
+test('holds and excludes invalid counters from observed crash comparisons', () => {
+  for (const crashes of [-1, 1.2, NaN, Infinity]) {
+    const invalid = { ...release, crashes };
+    const assessment = assessRelease(invalid);
+    assert.equal(assessment.status, 'watch');
+    assert.equal(assessment.crash, null);
+    assert.equal(assessment.score, null);
+    assert.match(assessment.recommendation, /valid observed crash count/);
+    assert.equal(crashBaselineGap(invalid), null);
+    assert.deepEqual(crashRateOverview([release, invalid]), crashRateOverview([release]));
+  }
+  assert.equal(assessRelease({ ...release, crashes: 0 }).crash, 0);
+});
+
 test('shares a scale that expands for observed and baseline rates above the floor', () => {
   const stable = assessRelease(release);
   const elevated = assessRelease({ ...release, crashes: 400, baselineCrashRate: 0.08 });
