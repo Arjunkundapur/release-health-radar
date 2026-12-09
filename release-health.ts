@@ -56,7 +56,8 @@ export function crashBarWidth(rate: number, scale: number) {
 }
 
 export function crashBaselineGap(release: CrashSample) {
-  if (!hasSessionSample(release.sessions) || !hasValidBaseline(release.baselineCrashRate)) return null;
+  if (!hasSessionSample(release.sessions) || !hasCrashCount(release.crashes) ||
+    !hasValidBaseline(release.baselineCrashRate)) return null;
 
   const expectedCrashes = release.sessions * release.baselineCrashRate;
   return {
@@ -72,7 +73,8 @@ export function crashRateOverview(releases: readonly CrashSample[]) {
   let expectedCrashes = 0;
 
   for (const release of releases) {
-    if (!hasSessionSample(release.sessions) || !hasValidBaseline(release.baselineCrashRate)) continue;
+    if (!hasSessionSample(release.sessions) || !hasCrashCount(release.crashes) ||
+      !hasValidBaseline(release.baselineCrashRate)) continue;
     sessions += release.sessions;
     observedCrashes += release.crashes;
     expectedCrashes += release.sessions * release.baselineCrashRate;
@@ -93,6 +95,17 @@ export function assessRelease(release: Release): ReleaseAssessment {
       score: null,
       status: 'watch',
       recommendation: 'Hold rollout until session telemetry is available.',
+    };
+  }
+
+  if (!hasCrashCount(release.crashes)) {
+    return {
+      ...release,
+      crash: null,
+      quality: null,
+      score: null,
+      status: 'watch',
+      recommendation: 'Hold rollout until a valid observed crash count is available.',
     };
   }
 
@@ -121,6 +134,10 @@ export function assessRelease(release: Release): ReleaseAssessment {
 
 function hasSessionSample(sessions: number) {
   return Number.isFinite(sessions) && sessions > 0;
+}
+
+function hasCrashCount(crashes: number) {
+  return Number.isSafeInteger(crashes) && crashes >= 0;
 }
 
 function hasValidBaseline(rate: number) {
