@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatRelativeTime, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health.ts';
+import { formatRelativeTime, scopeWorkflowRuns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health.ts';
+
+test('filters the fetched CI sample by exact branch name without changing the all-branches sample', () => {
+  const sample = [{ head_branch: 'main', id: 1 }, { head_branch: 'feature/main', id: 2 }, { head_branch: 'main', id: 3 }];
+  assert.equal(scopeWorkflowRuns(sample, null), sample);
+  assert.deepEqual(scopeWorkflowRuns(sample, 'main'), [sample[0], sample[2]]);
+  assert.deepEqual(scopeWorkflowRuns(sample, 'retired'), []);
+  assert.deepEqual(scopeWorkflowRuns([], null), []);
+});
 
 test('reports only elapsed whole units at minute, hour, and day boundaries', () => {
   const now = Date.parse('2026-12-07T12:00:00Z');
