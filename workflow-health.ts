@@ -5,6 +5,13 @@ type WorkflowRunOutcome = {
 
 const failureConclusions = new Set(['failure', 'startup_failure', 'timed_out']);
 
+export function scopeWorkflowRuns<T extends { head_branch: string }>(
+  runs: readonly T[],
+  branch: string | null,
+) {
+  return branch === null ? runs : runs.filter((run) => run.head_branch === branch);
+}
+
 export function formatRelativeTime(timestamp: string, now = Date.now()) {
   const time = Date.parse(timestamp);
   if (!Number.isFinite(time) || time > now) return 'time unavailable';

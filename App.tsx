@@ -16,7 +16,7 @@ import { createSignalRequest } from './signal-request';
 import { pipelineChecks, selectPipelineRelease } from './pipeline-health';
 import { assessRelease, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, rankReleaseRisk, rolloutRules } from './release-health';
 import type { PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
-import { formatRelativeTime, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health';
+import { formatRelativeTime, scopeWorkflowRuns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health';
 
 type PlatformFilter = 'All' | PlatformName;
 type TabKey = 'health' | 'anomalies' | 'pipeline' | 'oss';
@@ -595,6 +595,7 @@ function PipelineView({
 }
 
 function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () => void }) {
+  const [branch, setBranch] = useState<string | null>(null);
   if (state.loading && !state.data) {
     return (
       <View style={styles.loadingState}>
@@ -618,9 +619,12 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
   }
 
   const { repository, workflowRuns, commits, fetchedAt } = state.data;
-  const { passed, failed, unfinished, excluded, successRate } = summarizeWorkflowRuns(workflowRuns);
-  const runtimes = summarizeWorkflowRuntimes(workflowRuns);
-  const visibleRuns = workflowRuns.filter((run) => run.conclusion !== 'skipped').slice(0, 5);
+  const branches = [...new Set(workflowRuns.map((run) => run.head_branch).filter(Boolean))].sort();
+  const branchOptions = [...new Set([...(branch === null ? [] : [branch]), ...branches])].sort();
+  const scopedRuns = scopeWorkflowRuns(workflowRuns, branch);
+  const { passed, failed, unfinished, excluded, successRate } = summarizeWorkflowRuns(scopedRuns);
+  const runtimes = summarizeWorkflowRuntimes(scopedRuns);
+  const visibleRuns = scopedRuns.filter((run) => run.conclusion !== 'skipped').slice(0, 5);
 
   return (
     <View style={styles.section}>
@@ -634,6 +638,24 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
         </View>
         <Text style={styles.sourceLink}>Open repository</Text>
       </Pressable>
+
+      {branchOptions.length > 0 && (
+        <ScrollView horizontal contentContainerStyle={[styles.heroGrid, { flexWrap: 'nowrap' }]}>
+          {[null, ...branchOptions].map((option) => (
+            <Pressable
+              key={option === null ? 'scope:all' : `branch:${option}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected: branch === option }}
+              onPress={() => setBranch(option)}
+              style={[styles.tabButton, branch === option && styles.tabButtonActive]}
+            >
+              <Text style={[styles.tabText, branch === option && styles.tabTextActive]}>
+                {option ?? 'All CI branches'}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      )}
 
       <View style={styles.heroGrid}>
         <MetricBlock
@@ -680,6 +702,9 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
         </Pressable>
       </View>
 
+      {visibleRuns.length === 0 && (
+        <Text style={styles.sectionHint}>No non-skipped runs in this branch selection.</Text>
+      )}
       {visibleRuns.map((run) => {
         const outcome = run.conclusion ?? run.status;
         const timing = workflowTiming(run, fetchedAt);
