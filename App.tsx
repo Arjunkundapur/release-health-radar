@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native';
 import type { DimensionValue } from 'react-native';
-import { createSignalRequest } from './signal-request';
+import { createSignalRequest, githubSignalFailure } from './signal-request';
 import { pipelineChecks, selectPipelineRelease } from './pipeline-health';
 import { assessRelease, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, rankReleaseRisk, rolloutRules } from './release-health';
 import type { AnomalyFilter, PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
@@ -158,9 +158,8 @@ function useExpoOssData(refreshKey: number, enabled: boolean): ExpoOssState {
           }),
         ]);
 
-        if (!repositoryResponse.ok || !workflowsResponse.ok || !commitsResponse.ok) {
-          throw new Error('GitHub API request failed or reached its public rate limit.');
-        }
+        const failure = githubSignalFailure([repositoryResponse, workflowsResponse, commitsResponse]);
+        if (failure) throw new Error(failure);
 
         const [repository, workflows, commits] = await Promise.all([
           repositoryResponse.json() as Promise<GitHubRepository>,

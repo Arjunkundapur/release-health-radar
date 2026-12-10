@@ -1,7 +1,22 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import test from 'node:test';
-import { createSignalRequest } from './signal-request.ts';
+import { createSignalRequest, githubSignalFailure } from './signal-request.ts';
+
+test('prefers rate-limit guidance when another endpoint also failed', () => {
+  const failed = new Response(null, { status: 503 });
+  const limited = new Response(null, { status: 429, headers: { 'retry-after': '25' } });
+  assert.equal(githubSignalFailure([failed, limited]), 'GitHub rate limit reached. Try again in 25s.');
+  assert.equal(githubSignalFailure([failed]), 'GitHub request failed (HTTP 503).');
+  assert.equal(githubSignalFailure([new Response()]), null);
+});
+
+test('uses a GitHub reset timestamp and distinguishes ordinary forbidden requests', () => {
+  const limited = new Response(null, { status: 403, headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '170' } });
+  assert.equal(githubSignalFailure([limited], 100000), 'GitHub rate limit reached. Try again in 2m.');
+  assert.equal(githubSignalFailure([limited], 170000), 'GitHub rate limit reached. Try again later.');
+  assert.equal(githubSignalFailure([new Response(null, { status: 403 })]), 'GitHub request failed (HTTP 403).');
+});
 
 test('aborts immediately on cancellation without presenting it as a timeout', () => {
   const request = createSignalRequest();
