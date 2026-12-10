@@ -32,6 +32,16 @@ export function rankReleaseRisk(releases: readonly ReleaseAssessment[]) {
   );
 }
 
+export type AnomalyFilter = 'all' | 'pause' | 'watch';
+
+export function filterReleaseAnomalies(
+  releases: readonly ReleaseAssessment[],
+  filter: AnomalyFilter,
+) {
+  return releases.filter((release) => release.status !== 'healthy' &&
+    (filter === 'all' || release.status === filter));
+}
+
 export const rolloutRules = {
   pauseCrashLift: 1.5,
   pauseRollout: 10,

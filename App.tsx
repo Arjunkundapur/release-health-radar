@@ -14,8 +14,8 @@ import {
 import type { DimensionValue } from 'react-native';
 import { createSignalRequest } from './signal-request';
 import { pipelineChecks, selectPipelineRelease } from './pipeline-health';
-import { assessRelease, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, rankReleaseRisk, rolloutRules } from './release-health';
-import type { PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
+import { assessRelease, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, rankReleaseRisk, rolloutRules } from './release-health';
+import type { AnomalyFilter, PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
 import { formatRelativeTime, scopeWorkflowRuns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health';
 
 type PlatformFilter = 'All' | PlatformName;
@@ -242,7 +242,7 @@ function summarizeReleases(platform: PlatformFilter) {
   return {
     releaseScores: matchingReleases,
     rankedReleases,
-    anomalies: rankedReleases.filter((release) => release.status !== 'healthy'),
+    anomalies: filterReleaseAnomalies(rankedReleases, 'all'),
     selectedRelease: rankedReleases[0],
     sessions: matchingReleases.reduce((total, release) => total + release.sessions, 0),
     crashRates: crashRateOverview(matchingReleases),
@@ -471,6 +471,14 @@ function AnomalyView({
 }: {
   anomalies: ReleaseAssessment[];
 }) {
+  const [filter, setFilter] = useState<AnomalyFilter>('all');
+  const options = [
+    { key: 'all', label: 'All', items: anomalies },
+    { key: 'pause', label: 'Pause', items: filterReleaseAnomalies(anomalies, 'pause') },
+    { key: 'watch', label: 'Hold', items: filterReleaseAnomalies(anomalies, 'watch') },
+  ] as const;
+  const visible = options.find((option) => option.key === filter)?.items ?? anomalies;
+
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
@@ -478,11 +486,30 @@ function AnomalyView({
         <Text style={styles.sectionHint}>Each alert includes the rule and evidence behind the recommendation.</Text>
       </View>
 
-      {anomalies.length === 0 && (
-        <Text style={styles.sectionHint}>No rollout anomalies for the selected platform.</Text>
+      {anomalies.length > 0 && (
+        <View style={styles.tabBar}>
+          {options.map(({ key, label, items }) => (
+            <Pressable
+              key={key}
+              accessibilityRole="button"
+              accessibilityState={{ selected: filter === key }}
+              onPress={() => setFilter(key)}
+              style={[styles.tabButton, filter === key && styles.tabButtonActive]}
+            >
+              <Text style={[styles.tabText, filter === key && styles.tabTextActive]}>
+                {label} ({items.length})
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+      {visible.length === 0 && (
+        <Text style={styles.sectionHint}>
+          {anomalies.length === 0 ? 'No rollout anomalies for the selected platform.' : 'No anomalies match this action.'}
+        </Text>
       )}
 
-      {anomalies.map((release) => (
+      {visible.map((release) => (
         <View key={release.id} style={styles.anomalyRow}>
           <View style={[styles.severityRail, { backgroundColor: statusColor(release.status) }]} />
           <View style={styles.anomalyContent}>

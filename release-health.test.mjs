@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assessRelease, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, rankReleaseRisk } from './release-health.ts';
+import { assessRelease, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, rankReleaseRisk } from './release-health.ts';
 
 test('compares observed crashes with exposure-adjusted expectations', () => {
   const sample = { sessions: 1000, crashes: 20, baselineCrashRate: 0.015 };
@@ -61,6 +61,17 @@ test('recommends continuing a stable release', () => {
   assert.equal(assessment.score, 96);
   assert.equal(assessment.status, 'healthy');
   assert.match(assessment.recommendation, /^Continue rollout/);
+});
+
+test('filters anomaly actions without changing the priority order', () => {
+  const stable = assessRelease(release);
+  const watch = assessRelease({ ...release, crashes: 151, rollout: 10 });
+  const pause = assessRelease({ ...release, crashes: 151 });
+  const ranked = rankReleaseRisk([stable, watch, pause]);
+  assert.deepEqual(filterReleaseAnomalies(ranked, 'all'), [pause, watch]);
+  assert.deepEqual(filterReleaseAnomalies(ranked, 'pause'), [pause]);
+  assert.deepEqual(filterReleaseAnomalies(ranked, 'watch'), [watch]);
+  assert.deepEqual(filterReleaseAnomalies([stable], 'watch'), []);
 });
 
 test('holds and excludes invalid counters from observed crash comparisons', () => {
