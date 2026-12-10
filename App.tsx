@@ -566,7 +566,8 @@ function PipelineView({
           <View>
             <Text style={styles.validationLabel}>{row.label}</Text>
             <Text style={styles.validationHint}>
-              {formatNumber(row.count)} events · Limit {row.limit} per 1,000 sessions
+              {row.count === null ? 'Event count unavailable' : `${formatNumber(row.count)} events`}
+              {' · '}Limit {row.limit} per 1,000 sessions
             </Text>
           </View>
           <View>

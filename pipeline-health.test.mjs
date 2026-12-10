@@ -2,6 +2,16 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { pipelineChecks, selectPipelineRelease } from './pipeline-health.ts';
 
+test('withholds invalid counters without hiding another valid check', () => {
+  const sample = { sessions: 1000, schemaErrors: -3, duplicateEvents: NaN, lateEvents: 0 };
+  const [schema, duplicates, late] = pipelineChecks(sample);
+  assert.deepEqual([schema.count, schema.rate, schema.remainingEvents, schema.aboveLimit], [null, null, null, false]);
+  assert.equal(duplicates.count, null);
+  assert.equal(late.count, 0);
+  assert.equal(late.remainingEvents, 26);
+  assert.equal(pipelineChecks({ ...sample, schemaErrors: 4.1 })[0].count, null);
+});
+
 test('reports whole-event headroom and overshoot at the current exposure', () => {
   const rows = pipelineChecks({ sessions: 1100, schemaErrors: 5, duplicateEvents: 13, lateEvents: 25 });
   assert.deepEqual(rows.map(row => row.remainingEvents), [-1, 0, 3]);
