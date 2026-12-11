@@ -5,6 +5,17 @@ type WorkflowRunOutcome = {
 
 const failureConclusions = new Set(['failure', 'startup_failure', 'timed_out']);
 
+export function formatWorkflowDuration(seconds: number) {
+  const wholeSeconds = Math.floor(seconds);
+  const hours = Math.floor(wholeSeconds / 3600);
+  const minutes = Math.floor((wholeSeconds % 3600) / 60);
+  const remainder = wholeSeconds % 60;
+
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  if (minutes > 0) return `${minutes}m ${remainder}s`;
+  return `${remainder}s`;
+}
+
 export function scopeWorkflowRuns<T extends { head_branch: string }>(
   runs: readonly T[],
   branch: string | null,
