@@ -25,3 +25,15 @@ export function pipelineChecks(sample: PipelineSample) {
     return { label, count, rate, limit, remainingEvents, aboveLimit: remainingEvents !== null && remainingEvents < 0 };
   });
 }
+
+export function summarizePipelineChecks(rows: ReturnType<typeof pipelineChecks>) {
+  let withinBudget = 0;
+  let overBudget = 0;
+  let unavailable = 0;
+  for (const row of rows) {
+    if (row.remainingEvents === null) unavailable += 1;
+    else if (row.aboveLimit) overBudget += 1;
+    else withinBudget += 1;
+  }
+  return { withinBudget, overBudget, unavailable };
+}
