@@ -63,6 +63,18 @@ test('recommends continuing a stable release', () => {
   assert.match(assessment.recommendation, /^Continue rollout/);
 });
 
+test('holds for invalid startup or event data and keeps a crash-driven pause', () => {
+  const missingStartup = assessRelease({ ...release, p95StartupMs: NaN });
+  assert.equal(missingStartup.score, null);
+  assert.equal(missingStartup.quality, 100);
+  assert.equal(missingStartup.status, 'watch');
+  const invalidEvents = assessRelease({ ...release, schemaErrors: -1, crashes: 151 });
+  assert.equal(invalidEvents.quality, null);
+  assert.equal(invalidEvents.score, null);
+  assert.equal(invalidEvents.status, 'pause');
+  assert.match(invalidEvents.recommendation, /crash rate/);
+});
+
 test('filters anomaly actions without changing the priority order', () => {
   const stable = assessRelease(release);
   const watch = assessRelease({ ...release, crashes: 151, rollout: 10 });

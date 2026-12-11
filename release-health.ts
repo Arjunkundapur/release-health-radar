@@ -56,7 +56,7 @@ export function crashBarScale(releases: readonly ReleaseAssessment[]) {
   const defaultScale = 0.014;
   return releases.reduce((scale, release) => {
     const observed = release.crash ?? 0;
-    const baseline = release.score !== null ? release.baselineCrashRate : 0;
+    const baseline = release.crash !== null && hasValidBaseline(release.baselineCrashRate) ? release.baselineCrashRate : 0;
     return Math.max(scale, observed, baseline);
   }, defaultScale);
 }
@@ -120,8 +120,10 @@ export function assessRelease(release: Release): ReleaseAssessment {
   }
 
   const crash = release.crashes / release.sessions;
-  const badEvents = release.schemaErrors + release.duplicateEvents + release.lateEvents;
-  const quality = Math.round(100 - Math.min(28, (badEvents / release.sessions) * 1200));
+  const eventCounts = [release.schemaErrors, release.duplicateEvents, release.lateEvents];
+  const quality = eventCounts.every(hasCrashCount)
+    ? Math.round(100 - Math.min(28, (eventCounts.reduce((total, count) => total + count, 0) / release.sessions) * 1200))
+    : null;
   if (!hasValidBaseline(release.baselineCrashRate) || release.baselineCrashRate === 0) {
     return {
       ...release,
@@ -134,6 +136,10 @@ export function assessRelease(release: Release): ReleaseAssessment {
   }
 
   const crashLift = crash / release.baselineCrashRate;
+  if (quality === null || !Number.isFinite(release.p95StartupMs) || release.p95StartupMs <= 0) {
+    const decision = rolloutDecision(release, crashLift, null);
+    return { ...release, crash, quality, score: null, ...decision };
+  }
   const crashPenalty = Math.min(48, (crashLift - 1) * 32);
   const startupPenalty = Math.max(0, (release.p95StartupMs - 1600) / 55);
   const score = Math.min(100, Math.max(0, Math.round(96 - crashPenalty - startupPenalty - (100 - quality) * 0.4)));
@@ -154,7 +160,7 @@ function hasValidBaseline(rate: number) {
   return Number.isFinite(rate) && rate >= 0 && rate <= 1;
 }
 
-function rolloutDecision(release: Release, crashLift: number, score: number): {
+function rolloutDecision(release: Release, crashLift: number, score: number | null): {
   status: ReleaseStatus;
   recommendation: string;
 } {
@@ -166,11 +172,15 @@ function rolloutDecision(release: Release, crashLift: number, score: number): {
   if (crashLift > pauseCrashLift && release.rollout > pauseRollout) {
     pauseReasons.push(`${crashEvidence} at ${release.rollout}% rollout`);
   }
-  if (score < pauseScore) {
+  if (score !== null && score < pauseScore) {
     pauseReasons.push(`${scoreEvidence} (below ${pauseScore})`);
   }
   if (pauseReasons.length > 0) {
     return { status: 'pause', recommendation: `Pause rollout: ${pauseReasons.join(' and ')}.` };
+  }
+
+  if (score === null) {
+    return { status: 'watch', recommendation: 'Hold rollout until startup latency and event quality can be scored.' };
   }
 
   const watchReasons = [];
