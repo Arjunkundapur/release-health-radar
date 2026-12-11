@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { pipelineChecks, selectPipelineRelease } from './pipeline-health.ts';
+import { pipelineChecks, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health.ts';
+
+test('summarizes measured and unavailable pipeline checks separately', () => {
+  const sample = { sessions: 1000, schemaErrors: 4, duplicateEvents: 13, lateEvents: NaN };
+  assert.deepEqual(summarizePipelineChecks(pipelineChecks(sample)), { withinBudget: 1, overBudget: 1, unavailable: 1 });
+  assert.deepEqual(summarizePipelineChecks(pipelineChecks({ ...sample, sessions: 0 })), { withinBudget: 0, overBudget: 0, unavailable: 3 });
+});
 
 test('withholds invalid counters without hiding another valid check', () => {
   const sample = { sessions: 1000, schemaErrors: -3, duplicateEvents: NaN, lateEvents: 0 };

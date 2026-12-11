@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import type { DimensionValue } from 'react-native';
 import { createSignalRequest, githubSignalFailure } from './signal-request';
-import { pipelineChecks, selectPipelineRelease } from './pipeline-health';
+import { pipelineChecks, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health';
 import { assessRelease, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, rankReleaseRisk, rolloutRules } from './release-health';
 import type { AnomalyFilter, PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
 import { formatRelativeTime, formatWorkflowDuration as formatDuration, scopeWorkflowRuns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health';
@@ -539,6 +539,7 @@ function PipelineView({
   onSelect: (id: string) => void;
 }) {
   const validationRows = pipelineChecks(selectedRelease);
+  const coverage = summarizePipelineChecks(validationRows);
 
   return (
     <View style={styles.section}>
@@ -582,6 +583,11 @@ function PipelineView({
         ))}
       </View>
 
+      <View style={styles.releaseStats}>
+        <Stat label="Within budget" value={String(coverage.withinBudget)} />
+        <Stat label="Over budget" value={String(coverage.overBudget)} />
+        <Stat label="Unavailable" value={String(coverage.unavailable)} />
+      </View>
       {validationRows.map((row) => (
         <View key={row.label} style={styles.validationRow}>
           <View>
