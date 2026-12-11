@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatRelativeTime, scopeWorkflowRuns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health.ts';
+import { formatRelativeTime, formatWorkflowDuration, scopeWorkflowRuns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health.ts';
+
+test('shows elapsed runtime without rounding up at unit boundaries', () => {
+  assert.equal(formatWorkflowDuration(0), '0s');
+  assert.equal(formatWorkflowDuration(59), '59s');
+  assert.equal(formatWorkflowDuration(119), '1m 59s');
+  assert.equal(formatWorkflowDuration(3599), '59m 59s');
+  assert.equal(formatWorkflowDuration(3600), '1h 0m');
+  assert.equal(formatWorkflowDuration(3720), '1h 2m');
+});
 
 test('filters the fetched CI sample by exact branch name without changing the all-branches sample', () => {
   const sample = [{ head_branch: 'main', id: 1 }, { head_branch: 'feature/main', id: 2 }, { head_branch: 'main', id: 3 }];
