@@ -93,6 +93,7 @@ export function crashRateOverview(releases: readonly CrashSample[]) {
   return sessions === 0 ? null : {
     observed: observedCrashes / sessions,
     baseline: expectedCrashes / sessions,
+    pairedSessions: sessions,
   };
 }
 

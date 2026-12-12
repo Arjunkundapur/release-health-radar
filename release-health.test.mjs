@@ -17,8 +17,8 @@ test('leaves the baseline gap unavailable when exposure or baseline is invalid',
 test('weights observed and baseline crash rates by session volume', () => {
   const lowVolume = { sessions: 100, crashes: 5, baselineCrashRate: 0.02 };
   const highVolume = { sessions: 900, crashes: 9, baselineCrashRate: 0.01 };
-  assert.deepEqual(crashRateOverview([lowVolume, highVolume]), { observed: 0.014, baseline: 0.011 });
-  assert.deepEqual(crashRateOverview([lowVolume]), { observed: 0.05, baseline: 0.02 });
+  assert.deepEqual(crashRateOverview([lowVolume, highVolume]), { observed: 0.014, baseline: 0.011, pairedSessions: 1000 });
+  assert.deepEqual(crashRateOverview([lowVolume]), { observed: 0.05, baseline: 0.02, pairedSessions: 100 });
 });
 
 test('omits zero-session records and reports no rate if the entire sample is empty', () => {
@@ -26,7 +26,7 @@ test('omits zero-session records and reports no rate if the entire sample is emp
   const sample = { sessions: 200, crashes: 0, baselineCrashRate: 0.01 };
   assert.equal(crashRateOverview([]), null);
   assert.equal(crashRateOverview([zeroVolume]), null);
-  assert.deepEqual(crashRateOverview([zeroVolume, sample]), { observed: 0, baseline: 0.01 });
+  assert.deepEqual(crashRateOverview([zeroVolume, sample]), { observed: 0, baseline: 0.01, pairedSessions: 200 });
 });
 
 const release = {
@@ -126,7 +126,7 @@ test('holds without a comparable baseline and preserves measured telemetry', () 
 test('compares only paired samples and accepts zero for an absolute baseline gap', () => {
   const valid = { sessions: 10, crashes: 1, baselineCrashRate: 0 };
   const invalid = { sessions: 200, crashes: 40, baselineCrashRate: NaN };
-  assert.deepEqual(crashRateOverview([invalid, valid]), { observed: 0.1, baseline: 0 });
+  assert.deepEqual(crashRateOverview([invalid, valid]), { observed: 0.1, baseline: 0, pairedSessions: 10 });
   assert.equal(crashRateOverview([invalid]), null);
   assert.deepEqual(crashBaselineGap(valid), { observedCrashes: 1, expectedCrashes: 0, percentagePoints: 10 });
 });
