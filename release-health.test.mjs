@@ -63,6 +63,16 @@ test('recommends continuing a stable release', () => {
   assert.match(assessment.recommendation, /^Continue rollout/);
 });
 
+test('explains a crash threshold crossing even when the displayed lift rounds to the limit', () => {
+  const sample = { ...release, sessions: 100000 };
+  const pause = assessRelease({ ...sample, crashes: 1501 });
+  const watch = assessRelease({ ...sample, crashes: 1201 });
+  assert.equal(pause.status, 'pause');
+  assert.match(pause.recommendation, /just above 1\.5x baseline/);
+  assert.equal(watch.status, 'watch');
+  assert.match(watch.recommendation, /just above 1\.2x baseline/);
+});
+
 test('holds for invalid startup or event data and keeps a crash-driven pause', () => {
   const missingStartup = assessRelease({ ...release, p95StartupMs: NaN });
   assert.equal(missingStartup.score, null);

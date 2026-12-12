@@ -166,12 +166,11 @@ function rolloutDecision(release: Release, crashLift: number, score: number | nu
   recommendation: string;
 } {
   const { pauseCrashLift, pauseRollout, pauseScore, watchCrashLift, watchScore } = rolloutRules;
-  const crashEvidence = `${release.platform} crash rate is ${crashLift.toFixed(2)}x baseline`;
   const scoreEvidence = `health score is ${score}/100`;
   const pauseReasons = [];
 
   if (crashLift > pauseCrashLift && release.rollout > pauseRollout) {
-    pauseReasons.push(`${crashEvidence} at ${release.rollout}% rollout`);
+    pauseReasons.push(`${crashEvidence(release, crashLift, pauseCrashLift)} at ${release.rollout}% rollout`);
   }
   if (score !== null && score < pauseScore) {
     pauseReasons.push(`${scoreEvidence} (below ${pauseScore})`);
@@ -186,7 +185,7 @@ function rolloutDecision(release: Release, crashLift: number, score: number | nu
 
   const watchReasons = [];
   if (crashLift > watchCrashLift) {
-    watchReasons.push(crashEvidence);
+    watchReasons.push(crashEvidence(release, crashLift, watchCrashLift));
   }
   if (score < watchScore) {
     watchReasons.push(`${scoreEvidence} (below ${watchScore})`);
@@ -202,4 +201,10 @@ function rolloutDecision(release: Release, crashLift: number, score: number | nu
     status: 'healthy',
     recommendation: 'Continue rollout: health is stable and data quality is within tolerance.',
   };
+}
+
+function crashEvidence(release: Release, lift: number, threshold: number) {
+  const rounded = lift.toFixed(2);
+  const evidence = Number(rounded) <= threshold ? `just above ${threshold}x` : `${rounded}x`;
+  return `${release.platform} crash rate is ${evidence} baseline`;
 }
