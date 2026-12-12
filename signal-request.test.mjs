@@ -3,6 +3,13 @@ import { once } from 'node:events';
 import test from 'node:test';
 import { createSignalRequest, githubSignalFailure } from './signal-request.ts';
 
+test('respects HTTP dates and the longest advertised retry window', () => {
+  const now = Date.parse('2026-12-12T04:00:00Z');
+  const earlier = new Response(null, { status: 429, headers: { 'retry-after': '5' } });
+  const later = new Response(null, { status: 429, headers: { 'retry-after': 'Sat, 12 Dec 2026 04:02:00 GMT' } });
+  assert.equal(githubSignalFailure([earlier, later], now), 'GitHub rate limit reached. Try again in 2m.');
+});
+
 test('prefers rate-limit guidance when another endpoint also failed', () => {
   const failed = new Response(null, { status: 503 });
   const limited = new Response(null, { status: 429, headers: { 'retry-after': '25' } });
