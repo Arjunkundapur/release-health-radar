@@ -390,9 +390,13 @@ function HealthView({
       </View>
       {crashRates && (
         <View style={styles.releaseStats}>
-          <Stat label="Observed across selection" value={formatPercent(crashRates.observed)} />
-          <Stat label="Baseline across selection" value={formatPercent(crashRates.baseline)} />
+          <Stat label="Observed in paired sample" value={formatPercent(crashRates.observed)} />
+          <Stat label="Baseline in paired sample" value={formatPercent(crashRates.baseline)} />
+          <Stat label="Paired sessions" value={formatNumber(crashRates.pairedSessions)} />
         </View>
+      )}
+      {crashRates === null && releaseScores.length > 0 && (
+        <Text style={styles.sectionHint}>No sessions have both a valid crash count and baseline.</Text>
       )}
 
       {releaseScores.map((release) => (
