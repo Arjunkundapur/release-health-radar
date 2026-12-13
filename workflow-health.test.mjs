@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatRelativeTime, formatWorkflowDuration, scopeWorkflowRuns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health.ts';
+import { formatRelativeTime, formatWorkflowDuration, scopeWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health.ts';
 
 test('shows elapsed runtime without rounding up at unit boundaries', () => {
   assert.equal(formatWorkflowDuration(0), '0s');
@@ -42,6 +42,22 @@ const timingSample = {
   updated_at: '2026-12-05T08:14:00Z',
 };
 const fetchedAt = '2026-12-05T08:17:00Z';
+
+test('estimates median queue wait only from valid first attempts in the selected branch', () => {
+  const first = { ...timingSample, run_attempt: 1, head_branch: 'main' };
+  const second = { ...first, status: 'in_progress', created_at: '2026-12-05T08:08:00Z' };
+  const excluded = [
+    { ...first, run_attempt: 2 },
+    { ...first, run_attempt: undefined },
+    { ...first, run_started_at: null },
+    { ...first, created_at: 'invalid' },
+    { ...first, created_at: fetchedAt },
+    { ...first, status: 'queued' },
+  ];
+  const runs = [first, second, ...excluded, { ...first, head_branch: 'feature' }];
+  assert.deepEqual(summarizeWorkflowQueueWait(scopeWorkflowRuns(runs, 'main')), { count: 2, medianSeconds: 480 });
+  assert.equal(summarizeWorkflowQueueWait(excluded), null);
+});
 
 const runtimeSample = (seconds, conclusion = 'success') => ({
   ...timingSample,

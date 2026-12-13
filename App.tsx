@@ -16,7 +16,7 @@ import { createSignalRequest, githubSignalFailure } from './signal-request';
 import { pipelineChecks, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health';
 import { assessRelease, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, rankReleaseRisk, rolloutRules } from './release-health';
 import type { AnomalyFilter, PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
-import { formatRelativeTime, formatWorkflowDuration as formatDuration, scopeWorkflowRuns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health';
+import { formatRelativeTime, formatWorkflowDuration as formatDuration, scopeWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health';
 
 type PlatformFilter = 'All' | PlatformName;
 type TabKey = 'health' | 'anomalies' | 'pipeline' | 'oss';
@@ -36,6 +36,7 @@ type GitHubWorkflowRun = {
   conclusion: string | null;
   head_branch: string;
   created_at: string;
+  run_attempt?: number;
   run_started_at?: string | null;
   updated_at: string;
   html_url: string;
@@ -656,6 +657,7 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
   const scopedRuns = scopeWorkflowRuns(workflowRuns, branch);
   const { passed, failed, unfinished, excluded, successRate } = summarizeWorkflowRuns(scopedRuns);
   const runtimes = summarizeWorkflowRuntimes(scopedRuns);
+  const queueWait = summarizeWorkflowQueueWait(scopedRuns);
   const visibleRuns = scopedRuns.filter((run) => run.conclusion !== 'skipped').slice(0, 5);
 
   return (
@@ -711,6 +713,11 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
           detail={runtimes
             ? `90th percentile ${formatDuration(runtimes.p90Seconds)} · ${runtimes.count} timed runs`
             : 'No usable completed run timings'}
+        />
+        <MetricBlock
+          label="Median CI queue wait"
+          value={queueWait ? formatDuration(queueWait.medianSeconds) : 'n/a'}
+          detail={queueWait ? `First attempts · ${queueWait.count} timed runs` : 'No usable first-attempt start times'}
         />
       </View>
 

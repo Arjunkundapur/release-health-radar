@@ -64,6 +64,22 @@ type WorkflowTimestamps = {
   updated_at: string;
 };
 
+export function summarizeWorkflowQueueWait(runs: readonly (WorkflowTimestamps & {
+  created_at: string;
+  run_attempt?: number;
+})[]) {
+  const durations: number[] = [];
+  for (const run of runs) {
+    if (run.run_attempt !== 1 || !run.run_started_at ||
+      (run.status !== 'completed' && run.status !== 'in_progress')) continue;
+    const seconds = durationSeconds(run.created_at, run.run_started_at);
+    if (seconds !== null) durations.push(seconds);
+  }
+  if (durations.length === 0) return null;
+  durations.sort((left, right) => left - right);
+  return { count: durations.length, medianSeconds: medianDuration(durations) };
+}
+
 export function workflowTiming(run: WorkflowTimestamps, fetchedAt: string) {
   if (!run.run_started_at || (run.status !== 'completed' && run.status !== 'in_progress')) return null;
 
@@ -91,13 +107,18 @@ export function summarizeWorkflowRuntimes(runs: readonly (WorkflowRunOutcome & W
   if (count === 0) return null;
 
   durations.sort((left, right) => left - right);
-  const lowerMiddle = durations[Math.floor((count - 1) / 2)];
-  const upperMiddle = durations[Math.floor(count / 2)];
   return {
     count,
-    medianSeconds: Math.round((lowerMiddle + upperMiddle) / 2),
+    medianSeconds: medianDuration(durations),
     p90Seconds: durations[Math.ceil(count * 0.9) - 1],
   };
+}
+
+function medianDuration(sortedDurations: readonly number[]) {
+  const count = sortedDurations.length;
+  const lowerMiddle = sortedDurations[Math.floor((count - 1) / 2)];
+  const upperMiddle = sortedDurations[Math.floor(count / 2)];
+  return Math.round((lowerMiddle + upperMiddle) / 2);
 }
 
 function durationSeconds(startTime: string, endTime: string) {
