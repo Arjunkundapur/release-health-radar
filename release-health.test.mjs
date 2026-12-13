@@ -63,6 +63,24 @@ test('recommends continuing a stable release', () => {
   assert.match(assessment.recommendation, /^Continue rollout/);
 });
 
+test('holds when rollout exposure is invalid and still pauses for a low health score', () => {
+  for (const rollout of [NaN, Infinity, -1, 101]) {
+    const stable = assessRelease({ ...release, rollout });
+    assert.equal(stable.score, 96);
+    assert.equal(stable.status, 'watch');
+    assert.match(stable.recommendation, /valid rollout percentage/);
+  }
+  const highLift = assessRelease({ ...release, rollout: 101, crashes: 151 });
+  assert.equal(highLift.status, 'watch');
+  assert.doesNotMatch(highLift.recommendation, /101%/);
+  const lowScore = assessRelease({ ...release, rollout: NaN, p95StartupMs: 3300 });
+  assert.equal(lowScore.status, 'pause');
+  assert.match(lowScore.recommendation, /health score/);
+  for (const rollout of [0, 100]) {
+    assert.equal(assessRelease({ ...release, rollout }).status, 'healthy');
+  }
+});
+
 test('explains a crash threshold crossing even when the displayed lift rounds to the limit', () => {
   const sample = { ...release, sessions: 100000 };
   const pause = assessRelease({ ...sample, crashes: 1501 });
