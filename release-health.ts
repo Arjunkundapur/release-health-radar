@@ -161,6 +161,10 @@ function hasValidBaseline(rate: number) {
   return Number.isFinite(rate) && rate >= 0 && rate <= 1;
 }
 
+export function hasValidRollout(rollout: number) {
+  return Number.isFinite(rollout) && rollout >= 0 && rollout <= 100;
+}
+
 function rolloutDecision(release: Release, crashLift: number, score: number | null): {
   status: ReleaseStatus;
   recommendation: string;
@@ -169,7 +173,8 @@ function rolloutDecision(release: Release, crashLift: number, score: number | nu
   const scoreEvidence = `health score is ${score}/100`;
   const pauseReasons = [];
 
-  if (crashLift > pauseCrashLift && release.rollout > pauseRollout) {
+  const validRollout = hasValidRollout(release.rollout);
+  if (crashLift > pauseCrashLift && validRollout && release.rollout > pauseRollout) {
     pauseReasons.push(`${crashEvidence(release, crashLift, pauseCrashLift)} at ${release.rollout}% rollout`);
   }
   if (score !== null && score < pauseScore) {
@@ -177,6 +182,10 @@ function rolloutDecision(release: Release, crashLift: number, score: number | nu
   }
   if (pauseReasons.length > 0) {
     return { status: 'pause', recommendation: `Pause rollout: ${pauseReasons.join(' and ')}.` };
+  }
+
+  if (!validRollout) {
+    return { status: 'watch', recommendation: 'Hold rollout until a valid rollout percentage is available.' };
   }
 
   if (score === null) {
