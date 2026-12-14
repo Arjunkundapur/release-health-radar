@@ -68,3 +68,12 @@ test('shows unavailable rates and retains observed counts with zero sessions', (
   assert.deepEqual(checks.map(({ count }) => count), [40, 120, 260]);
   assert.deepEqual(checks.map(({ aboveLimit }) => aboveLimit), [false, false, false]);
 });
+
+test('retains counts but withholds rates and budgets for fractional or unsafe session counts', () => {
+  for (const sessions of [1000.5, Number.MAX_SAFE_INTEGER + 1]) {
+    const sample = pipelineChecks({ ...atLimits, sessions });
+    assert.deepEqual(sample.map(({ count }) => count), [40, 120, 260]);
+    assert.ok(sample.every(({ rate, remainingEvents }) => rate === null && remainingEvents === null));
+    assert.equal(summarizePipelineChecks(sample).unavailable, 3);
+  }
+});
