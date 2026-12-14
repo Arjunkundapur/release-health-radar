@@ -160,8 +160,10 @@ test('compares only paired samples and accepts zero for an absolute baseline gap
 });
 
 test('holds the rollout and leaves metrics unavailable without a valid session sample', () => {
-  for (const sessions of [0, -1, Infinity, NaN]) {
+  for (const sessions of [0, -1, Infinity, NaN, 10.5, Number.MAX_SAFE_INTEGER + 1]) {
     const assessment = assessRelease({ ...release, sessions });
+    assert.equal(crashBaselineGap({ ...release, sessions }), null);
+    assert.equal(crashRateOverview([{ ...release, sessions }]), null);
     assert.equal(assessment.status, 'watch');
     assert.equal(assessment.crash, null);
     assert.equal(assessment.quality, null);

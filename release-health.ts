@@ -150,7 +150,7 @@ export function assessRelease(release: Release): ReleaseAssessment {
 }
 
 function hasSessionSample(sessions: number) {
-  return Number.isFinite(sessions) && sessions > 0;
+  return Number.isSafeInteger(sessions) && sessions > 0;
 }
 
 function hasCrashCount(crashes: number) {
