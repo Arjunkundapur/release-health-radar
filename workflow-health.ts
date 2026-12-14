@@ -23,6 +23,17 @@ export function scopeWorkflowRuns<T extends { head_branch: string }>(
   return branch === null ? runs : runs.filter((run) => run.head_branch === branch);
 }
 
+export function summarizeWorkflowReruns(runs: readonly { run_attempt?: number }[]) {
+  let known = 0;
+  let rerun = 0;
+  for (const { run_attempt: attempt } of runs) {
+    if (typeof attempt !== 'number' || !Number.isSafeInteger(attempt) || attempt < 1) continue;
+    known += 1;
+    if (attempt > 1) rerun += 1;
+  }
+  return { known, rerun, share: known > 0 ? rerun / known : null };
+}
+
 export function formatRelativeTime(timestamp: string, now = Date.now()) {
   const time = Date.parse(timestamp);
   if (!Number.isFinite(time) || time > now) return 'time unavailable';
