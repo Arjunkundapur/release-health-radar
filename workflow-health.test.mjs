@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatRelativeTime, formatWorkflowDuration, scopeWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health.ts';
+import { formatRelativeTime, formatWorkflowDuration, scopeWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health.ts';
 
 test('shows elapsed runtime without rounding up at unit boundaries', () => {
   assert.equal(formatWorkflowDuration(0), '0s');
@@ -33,6 +33,14 @@ test('reports only elapsed whole units at minute, hour, and day boundaries', () 
 test('handles invalid and future timestamps explicitly', () => {
   assert.equal(formatRelativeTime('invalid', 0), 'time unavailable');
   assert.equal(formatRelativeTime('2026-12-07T12:00:00Z', 0), 'time unavailable');
+});
+
+test('counts retried runs once and excludes unknown or invalid attempts from the denominator', () => {
+  const main = [1, 3, undefined, 0, -1, 1.5, Infinity].map(run_attempt => ({ head_branch: 'main', run_attempt }));
+  const scope = [...main, { head_branch: 'feature', run_attempt: 2 }];
+  assert.deepEqual(summarizeWorkflowReruns(scopeWorkflowRuns(scope, 'main')), { known: 2, rerun: 1, share: 0.5 });
+  assert.deepEqual(summarizeWorkflowReruns(main.slice(0, 1)), { known: 1, rerun: 0, share: 0 });
+  assert.deepEqual(summarizeWorkflowReruns(main.slice(2)), { known: 0, rerun: 0, share: null });
 });
 
 const timingSample = {

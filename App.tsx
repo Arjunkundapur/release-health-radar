@@ -16,7 +16,7 @@ import { createSignalRequest, githubSignalFailure } from './signal-request';
 import { pipelineChecks, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health';
 import { assessRelease, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, rankReleaseRisk, rolloutRules } from './release-health';
 import type { AnomalyFilter, PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
-import { formatRelativeTime, formatWorkflowDuration as formatDuration, scopeWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health';
+import { formatRelativeTime, formatWorkflowDuration as formatDuration, scopeWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health';
 
 type PlatformFilter = 'All' | PlatformName;
 type TabKey = 'health' | 'anomalies' | 'pipeline' | 'oss';
@@ -658,6 +658,7 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
   const { passed, failed, unfinished, excluded, successRate } = summarizeWorkflowRuns(scopedRuns);
   const runtimes = summarizeWorkflowRuntimes(scopedRuns);
   const queueWait = summarizeWorkflowQueueWait(scopedRuns);
+  const reruns = summarizeWorkflowReruns(scopedRuns);
   const visibleRuns = scopedRuns.filter((run) => run.conclusion !== 'skipped').slice(0, 5);
 
   return (
@@ -718,6 +719,11 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
           label="Median CI queue wait"
           value={queueWait ? formatDuration(queueWait.medianSeconds) : 'n/a'}
           detail={queueWait ? `First attempts · ${queueWait.count} timed runs` : 'No usable first-attempt start times'}
+        />
+        <MetricBlock
+          label="CI rerun share"
+          value={reruns.share === null ? 'n/a' : formatPercent(reruns.share)}
+          detail={reruns.known === 0 ? 'No known attempt numbers' : `${reruns.rerun} of ${reruns.known} runs with known attempts`}
         />
       </View>
 
