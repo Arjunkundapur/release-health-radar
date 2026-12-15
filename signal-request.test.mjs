@@ -1,7 +1,27 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import test from 'node:test';
-import { createSignalRequest, githubSignalFailure } from './signal-request.ts';
+import { createSignalRequest, githubSignalFailure, GitHubSignalResponseError, resolveSignalResponses } from './signal-request.ts';
+
+test('keeps retry guidance when a sibling GitHub request rejects', async () => {
+  const limited = new Response(null, { status: 429, headers: { 'retry-after': '25' } });
+  await assert.rejects(resolveSignalResponses([
+    Promise.reject(new Error('connection lost')),
+    Promise.resolve(limited),
+    Promise.resolve(new Response()),
+  ]), { constructor: GitHubSignalResponseError, message: 'GitHub rate limit reached. Try again in 25s.' });
+});
+
+test('preserves transport failures and successful response order', async () => {
+  const failed = new TypeError('connection lost');
+  const first = new Response('first');
+  const second = new Response('second');
+  await assert.rejects(
+    resolveSignalResponses([Promise.resolve(first), Promise.reject(failed)]),
+    (error) => error === failed,
+  );
+  assert.deepEqual(await resolveSignalResponses([Promise.resolve(first), Promise.resolve(second)]), [first, second]);
+});
 
 test('respects HTTP dates and the longest advertised retry window', () => {
   const now = Date.parse('2026-12-12T04:00:00Z');

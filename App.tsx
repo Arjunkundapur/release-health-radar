@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native';
 import type { DimensionValue } from 'react-native';
-import { createSignalRequest, githubSignalFailure } from './signal-request';
+import { createSignalRequest, GitHubSignalResponseError, resolveSignalResponses } from './signal-request';
 import { pipelineChecks, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health';
 import { assessRelease, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, rankReleaseRisk, rolloutRules } from './release-health';
 import type { AnomalyFilter, PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
@@ -149,7 +149,7 @@ function useExpoOssData(refreshKey: number, enabled: boolean): ExpoOssState {
       setState((current) => ({ ...current, loading: true, error: null }));
 
       try {
-        const [repositoryResponse, workflowsResponse, commitsResponse] = await Promise.all([
+        const [repositoryResponse, workflowsResponse, commitsResponse] = await resolveSignalResponses([
           fetch(GITHUB_API_ROOT, request.options),
           fetch(`${GITHUB_API_ROOT}/actions/runs?per_page=30`, {
             ...request.options,
@@ -158,9 +158,6 @@ function useExpoOssData(refreshKey: number, enabled: boolean): ExpoOssState {
             ...request.options,
           }),
         ]);
-
-        const failure = githubSignalFailure([repositoryResponse, workflowsResponse, commitsResponse]);
-        if (failure) throw new Error(failure);
 
         const [repository, workflows, commits] = await Promise.all([
           repositoryResponse.json() as Promise<GitHubRepository>,
@@ -185,7 +182,7 @@ function useExpoOssData(refreshKey: number, enabled: boolean): ExpoOssState {
           setState((current) => ({
             ...current,
             loading: false,
-            error: request.didTimeOut()
+            error: error instanceof GitHubSignalResponseError ? error.message : request.didTimeOut()
               ? 'GitHub did not respond in time. Try refreshing again.'
               : error instanceof Error ? error.message : 'Unable to load expo/expo data.',
           }));

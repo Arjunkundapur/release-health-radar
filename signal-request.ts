@@ -21,6 +21,20 @@ export function createSignalRequest(timeoutMs = 10_000) {
 
 type SignalResponse = Pick<Response, 'ok' | 'status' | 'headers'>;
 
+export class GitHubSignalResponseError extends Error {}
+
+export async function resolveSignalResponses(requests: readonly Promise<Response>[]) {
+  const results = await Promise.allSettled(requests);
+  const responses = results.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
+  const failure = githubSignalFailure(responses);
+  if (failure) throw new GitHubSignalResponseError(failure);
+
+  return results.map((result) => {
+    if (result.status === 'rejected') throw result.reason;
+    return result.value;
+  });
+}
+
 export function githubSignalFailure(responses: readonly SignalResponse[], now = Date.now()) {
   const failures = responses.filter((response) => !response.ok);
   const limited = failures.filter(({ status, headers }) => status === 429 ||
