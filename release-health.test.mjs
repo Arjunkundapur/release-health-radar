@@ -91,6 +91,18 @@ test('explains a crash threshold crossing even when the displayed lift rounds to
   assert.match(watch.recommendation, /just above 1\.2x baseline/);
 });
 
+test('does not treat floating-point noise at an exact crash threshold as a crossing', () => {
+  const atWatch = { ...release, crashes: 108, baselineCrashRate: 0.009 };
+  assert.ok((atWatch.crashes / atWatch.sessions) / atWatch.baselineCrashRate > 1.2);
+  assert.equal(assessRelease(atWatch).status, 'healthy');
+  assert.equal(assessRelease({ ...atWatch, crashes: 109 }).status, 'watch');
+
+  const atPause = { ...release, crashes: 165, baselineCrashRate: 0.011 };
+  assert.ok((atPause.crashes / atPause.sessions) / atPause.baselineCrashRate > 1.5);
+  assert.equal(assessRelease(atPause).status, 'watch');
+  assert.equal(assessRelease({ ...atPause, crashes: 166 }).status, 'pause');
+});
+
 test('holds for invalid startup or event data and keeps a crash-driven pause', () => {
   const missingStartup = assessRelease({ ...release, p95StartupMs: NaN });
   assert.equal(missingStartup.score, null);
