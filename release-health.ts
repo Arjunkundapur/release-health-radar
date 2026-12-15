@@ -174,7 +174,7 @@ function rolloutDecision(release: Release, crashLift: number, score: number | nu
   const pauseReasons = [];
 
   const validRollout = hasValidRollout(release.rollout);
-  if (crashLift > pauseCrashLift && validRollout && release.rollout > pauseRollout) {
+  if (exceedsCrashThreshold(crashLift, pauseCrashLift) && validRollout && release.rollout > pauseRollout) {
     pauseReasons.push(`${crashEvidence(release, crashLift, pauseCrashLift)} at ${release.rollout}% rollout`);
   }
   if (score !== null && score < pauseScore) {
@@ -193,7 +193,7 @@ function rolloutDecision(release: Release, crashLift: number, score: number | nu
   }
 
   const watchReasons = [];
-  if (crashLift > watchCrashLift) {
+  if (exceedsCrashThreshold(crashLift, watchCrashLift)) {
     watchReasons.push(crashEvidence(release, crashLift, watchCrashLift));
   }
   if (score < watchScore) {
@@ -210,6 +210,12 @@ function rolloutDecision(release: Release, crashLift: number, score: number | nu
     status: 'healthy',
     recommendation: 'Continue rollout: health is stable and data quality is within tolerance.',
   };
+}
+
+function exceedsCrashThreshold(lift: number, threshold: number) {
+  // Computing the observed rate and then the lift can each round the result.
+  const tolerance = 2 * Number.EPSILON * threshold;
+  return lift - threshold > tolerance;
 }
 
 function crashEvidence(release: Release, lift: number, threshold: number) {
