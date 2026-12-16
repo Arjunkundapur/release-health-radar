@@ -16,7 +16,7 @@ import { createSignalRequest, GitHubSignalResponseError, resolveSignalResponses 
 import { pipelineChecks, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health';
 import { assessRelease, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, rankReleaseRisk, rolloutRules, summarizeTrackedSessions } from './release-health';
 import type { AnomalyFilter, PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
-import { formatRelativeTime, formatWorkflowDuration as formatDuration, scopeWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health';
+import { formatRelativeTime, formatWorkflowDuration as formatDuration, scopeWorkflowRuns, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health';
 
 type PlatformFilter = 'All' | PlatformName;
 type TabKey = 'health' | 'anomalies' | 'pipeline' | 'oss';
@@ -630,6 +630,7 @@ function PipelineView({
 
 function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () => void }) {
   const [branch, setBranch] = useState<string | null>(null);
+  const [failuresOnly, setFailuresOnly] = useState(false);
   if (state.loading && !state.data) {
     return (
       <View style={styles.loadingState}>
@@ -660,7 +661,7 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
   const runtimes = summarizeWorkflowRuntimes(scopedRuns);
   const queueWait = summarizeWorkflowQueueWait(scopedRuns);
   const reruns = summarizeWorkflowReruns(scopedRuns);
-  const visibleRuns = scopedRuns.filter((run) => run.conclusion !== 'skipped').slice(0, 5);
+  const visibleRuns = selectRecentWorkflowRuns(scopedRuns, failuresOnly);
 
   return (
     <View style={styles.section}>
@@ -737,7 +738,7 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
       <View style={styles.subsectionHeader}>
         <View>
           <Text style={styles.sectionTitle}>Recent automation</Text>
-          <Text style={styles.sectionHint}>Latest non-skipped GitHub Actions runs.</Text>
+          <Text style={styles.sectionHint}>{failuresOnly ? 'Latest failed GitHub Actions runs.' : 'Latest non-skipped GitHub Actions runs.'}</Text>
         </View>
         <Pressable disabled={state.loading} onPress={onRefresh} style={styles.refreshButton}>
           {state.loading ? (
@@ -748,8 +749,16 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
         </Pressable>
       </View>
 
+      <Pressable
+        accessibilityRole="togglebutton"
+        accessibilityState={{ checked: failuresOnly }}
+        onPress={() => setFailuresOnly(!failuresOnly)}
+        style={[styles.tabButton, failuresOnly && styles.tabButtonActive]}
+      >
+        <Text style={[styles.tabText, failuresOnly && styles.tabTextActive]}>Failures only</Text>
+      </Pressable>
       {visibleRuns.length === 0 && (
-        <Text style={styles.sectionHint}>No non-skipped runs in this branch selection.</Text>
+        <Text style={styles.sectionHint}>{failuresOnly ? 'No failures in this branch sample.' : 'No non-skipped runs in this branch selection.'}</Text>
       )}
       {visibleRuns.map((run) => {
         const outcome = run.conclusion ?? run.status;
