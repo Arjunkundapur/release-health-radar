@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatRelativeTime, formatWorkflowDuration, scopeWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health.ts';
+import { formatRelativeTime, formatWorkflowDuration, scopeWorkflowRuns, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health.ts';
 
 test('shows elapsed runtime without rounding up at unit boundaries', () => {
   assert.equal(formatWorkflowDuration(0), '0s');
@@ -109,6 +109,16 @@ test('omits timing for queued runs and missing, invalid, or reversed timestamps'
 });
 
 const completed = (conclusion) => ({ status: 'completed', conclusion });
+
+test('finds failures beyond the five most recent runs without including cancellations or unfinished runs', () => {
+  const failures = ['failure', 'timed_out', 'startup_failure'].map(completed);
+  const successes = Array.from({ length: 6 }, () => completed('success'));
+  const runs = [completed('skipped'), ...successes, completed('cancelled'),
+    { status: 'in_progress', conclusion: null }, ...failures];
+  assert.deepEqual(selectRecentWorkflowRuns(runs, false), successes.slice(0, 5));
+  assert.deepEqual(selectRecentWorkflowRuns(runs, true), failures);
+  assert.deepEqual(selectRecentWorkflowRuns(successes, true), []);
+});
 
 test('uses only passes and failures to calculate the rate in a mixed sample', () => {
   const runs = [

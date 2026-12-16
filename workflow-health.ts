@@ -5,6 +5,12 @@ type WorkflowRunOutcome = {
 
 const failureConclusions = new Set(['failure', 'startup_failure', 'timed_out']);
 
+export function selectRecentWorkflowRuns<T extends WorkflowRunOutcome>(runs: readonly T[], failuresOnly: boolean) {
+  return runs.filter(({ status, conclusion }) => failuresOnly
+    ? status === 'completed' && conclusion !== null && failureConclusions.has(conclusion)
+    : conclusion !== 'skipped').slice(0, 5);
+}
+
 export function formatWorkflowDuration(seconds: number) {
   const wholeSeconds = Math.floor(seconds);
   const hours = Math.floor(wholeSeconds / 3600);
