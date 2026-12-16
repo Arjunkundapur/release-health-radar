@@ -14,7 +14,7 @@ import {
 import type { DimensionValue } from 'react-native';
 import { createSignalRequest, GitHubSignalResponseError, resolveSignalResponses } from './signal-request';
 import { pipelineChecks, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health';
-import { assessRelease, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, rankReleaseRisk, rolloutRules } from './release-health';
+import { assessRelease, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, rankReleaseRisk, rolloutRules, summarizeTrackedSessions } from './release-health';
 import type { AnomalyFilter, PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
 import { formatRelativeTime, formatWorkflowDuration as formatDuration, scopeWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health';
 
@@ -236,7 +236,7 @@ function summarizeReleases(platform: PlatformFilter) {
     rankedReleases,
     anomalies: filterReleaseAnomalies(rankedReleases, 'all'),
     selectedRelease: rankedReleases[0],
-    sessions: matchingReleases.reduce((total, release) => total + release.sessions, 0),
+    sessions: summarizeTrackedSessions(matchingReleases),
     crashRates: crashRateOverview(matchingReleases),
   };
 }
@@ -318,7 +318,11 @@ export default function App() {
             </View>
             {selectedRelease ? (
               <View style={styles.heroGrid}>
-                <MetricBlock label="Tracked sessions" value={formatNumber(sessions)} detail="Synthetic event sample" />
+                <MetricBlock
+                  label="Tracked sessions"
+                  value={sessions.total === null ? 'n/a' : formatNumber(sessions.total)}
+                  detail={`${sessions.measured} releases measured · ${sessions.missing} unavailable`}
+                />
                 <MetricBlock label="Highest-risk release" value={selectedRelease.label} detail={selectedRelease.platform} />
                 <MetricBlock
                   label="Action"
