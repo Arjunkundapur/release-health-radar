@@ -149,6 +149,17 @@ export function assessRelease(release: Release): ReleaseAssessment {
   return { ...release, crash, quality, score, ...decision };
 }
 
+export function summarizeTrackedSessions(releases: readonly Pick<Release, 'sessions'>[]) {
+  let total = 0;
+  let measured = 0;
+  for (const { sessions } of releases) {
+    if (!hasSessionSample(sessions)) continue;
+    total += sessions;
+    measured += 1;
+  }
+  return { total: measured > 0 ? total : null, measured, missing: releases.length - measured };
+}
+
 function hasSessionSample(sessions: number) {
   return Number.isSafeInteger(sessions) && sessions > 0;
 }

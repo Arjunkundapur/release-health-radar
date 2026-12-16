@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assessRelease, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, rankReleaseRisk } from './release-health.ts';
+import { assessRelease, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, rankReleaseRisk, summarizeTrackedSessions } from './release-health.ts';
+
+test('shows measured exposure without allowing invalid counts to poison the total', () => {
+  const samples = [100, NaN, 250, 5.5, -4, 0].map(sessions => ({ sessions }));
+  assert.deepEqual(summarizeTrackedSessions(samples), { total: 350, measured: 2, missing: 4 });
+  assert.deepEqual(summarizeTrackedSessions([{ sessions: 0 }]), { total: null, measured: 0, missing: 1 });
+  assert.deepEqual(summarizeTrackedSessions([]), { total: null, measured: 0, missing: 0 });
+});
 
 test('compares observed crashes with exposure-adjusted expectations', () => {
   const sample = { sessions: 1000, crashes: 20, baselineCrashRate: 0.015 };
