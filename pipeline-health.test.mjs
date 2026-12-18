@@ -42,6 +42,14 @@ test('falls back within the visible platform when a saved selection is outside i
 
 const atLimits = { sessions: 10000, schemaErrors: 40, duplicateEvents: 120, lateEvents: 260 };
 
+test('detects a one-event overshoot at the upper end of safe session counts', () => {
+  const [, , late] = pipelineChecks({
+    ...atLimits, sessions: 9007199254740961, lateEvents: 234187180623265,
+  });
+  assert.equal(late.remainingEvents, -1);
+  assert.equal(late.aboveLimit, true);
+});
+
 test('keeps each existing limit at the 10,000-session reference volume', () => {
   const checks = pipelineChecks(atLimits);
   assert.deepEqual(checks.map(({ rate }) => rate), [4, 12, 26]);

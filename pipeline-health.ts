@@ -21,9 +21,15 @@ export function pipelineChecks(sample: PipelineSample) {
     const count = Number.isSafeInteger(observed) && observed >= 0 ? observed : null;
     const hasSessions = Number.isSafeInteger(sample.sessions) && sample.sessions > 0;
     const rate = hasSessions && count !== null ? (count * 1000) / sample.sessions : null;
-    const remainingEvents = hasSessions && count !== null ? Math.floor((limit * sample.sessions) / 1000) - count : null;
+    const remainingEvents = hasSessions && count !== null ? eventBudget(sample.sessions, limit) - count : null;
     return { label, count, rate, limit, remainingEvents, aboveLimit: remainingEvents !== null && remainingEvents < 0 };
   });
+}
+
+function eventBudget(sessions: number, limit: number) {
+  // Split exposure before multiplying so safe-integer session counts stay exact.
+  const remainder = sessions % 1000;
+  return ((sessions - remainder) / 1000) * limit + Math.floor((remainder * limit) / 1000);
 }
 
 export function summarizePipelineChecks(rows: ReturnType<typeof pipelineChecks>) {
