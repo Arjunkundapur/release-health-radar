@@ -14,7 +14,7 @@ import {
 import type { DimensionValue } from 'react-native';
 import { createSignalRequest, GitHubSignalResponseError, resolveSignalResponses } from './signal-request';
 import { pipelineChecks, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health';
-import { assessRelease, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, rankReleaseRisk, rolloutRules, summarizeTrackedSessions } from './release-health';
+import { assessRelease, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, hasSessionSample, hasValidRollout, rankReleaseRisk, rolloutRules, summarizeTrackedSessions } from './release-health';
 import type { AnomalyFilter, PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
 import { formatRelativeTime, formatWorkflowDuration as formatDuration, scopeWorkflowRuns, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health';
 
@@ -218,6 +218,14 @@ function openExternalUrl(url: string) {
   Linking.openURL(url).catch(() => undefined);
 }
 
+function sessionExposure(sessions: number) {
+  return hasSessionSample(sessions) ? `${formatNumber(sessions)} sessions` : 'Sessions unavailable';
+}
+
+function rolloutExposure(rollout: number) {
+  return hasValidRollout(rollout) ? `${rollout}% rollout` : 'Rollout unavailable';
+}
+
 function statusColor(status: ReleaseStatus) {
   if (status === 'pause') return '#d04437';
   if (status === 'watch') return '#b7791f';
@@ -409,7 +417,7 @@ function HealthView({
                 {release.label} - {release.platform}
               </Text>
               <Text style={styles.releaseMeta}>
-                {release.channel} | {release.rollout}% rollout | {formatNumber(release.sessions)} sessions
+                {release.channel} | {rolloutExposure(release.rollout)} | {sessionExposure(release.sessions)}
               </Text>
             </View>
             <View style={[styles.statusPill, { backgroundColor: `${statusColor(release.status)}18` }]}>
@@ -517,7 +525,7 @@ function AnomalyView({
               {release.label} on {release.platform} · {release.status === 'pause' ? 'Pause rollout' : 'Monitor release'}
             </Text>
             <Text style={styles.sectionHint}>
-              {release.channel} · {release.rollout}% rollout · {formatNumber(release.sessions)} sessions
+              {release.channel} · {rolloutExposure(release.rollout)} · {sessionExposure(release.sessions)}
             </Text>
             <Text style={styles.anomalyBody}>{release.recommendation}</Text>
           </View>
@@ -552,7 +560,7 @@ function PipelineView({
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Event pipeline</Text>
         <Text style={styles.sectionHint}>
-          {selectedRelease.label} on {selectedRelease.platform} · {formatNumber(selectedRelease.sessions)} sessions
+          {selectedRelease.label} on {selectedRelease.platform} · {sessionExposure(selectedRelease.sessions)}
         </Text>
       </View>
 

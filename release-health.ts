@@ -160,7 +160,7 @@ export function summarizeTrackedSessions(releases: readonly Pick<Release, 'sessi
   return { total: measured > 0 ? total : null, measured, missing: releases.length - measured };
 }
 
-function hasSessionSample(sessions: number) {
+export function hasSessionSample(sessions: number) {
   return Number.isSafeInteger(sessions) && sessions > 0;
 }
 
