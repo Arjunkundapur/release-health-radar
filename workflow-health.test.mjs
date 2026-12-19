@@ -75,7 +75,7 @@ const runtimeSample = (seconds, conclusion = 'success') => ({
 
 test('summarizes completed pass/fail timings with an even-sample median and nearest-rank p90', () => {
   const sample = [runtimeSample(600, 'timed_out'), runtimeSample(30), runtimeSample(90, 'failure'), runtimeSample(120)];
-  assert.deepEqual(summarizeWorkflowRuntimes(sample), { count: 4, medianSeconds: 105, p90Seconds: 600 });
+  assert.deepEqual(summarizeWorkflowRuntimes(sample), { count: 4, eligible: 4, medianSeconds: 105, p90Seconds: 600 });
 });
 
 test('leaves queue time, cancellations, in-progress runs, and invalid timings out of the sample', () => {
@@ -87,7 +87,7 @@ test('leaves queue time, cancellations, in-progress runs, and invalid timings ou
     { ...runtimeSample(40), updated_at: 'invalid' },
   ];
   assert.equal(summarizeWorkflowRuntimes(excluded), null);
-  assert.deepEqual(summarizeWorkflowRuntimes([valid, ...excluded]), { count: 1, medianSeconds: 120, p90Seconds: 120 });
+  assert.deepEqual(summarizeWorkflowRuntimes([valid, ...excluded]), { count: 1, eligible: 3, medianSeconds: 120, p90Seconds: 120 });
 });
 
 test('estimates completed runtime from the start of the attempt without queue time', () => {

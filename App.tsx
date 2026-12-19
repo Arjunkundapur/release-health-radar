@@ -724,7 +724,7 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
           label="Median CI runtime"
           value={runtimes ? formatDuration(runtimes.medianSeconds) : 'n/a'}
           detail={runtimes
-            ? `90th percentile ${formatDuration(runtimes.p90Seconds)} · ${runtimes.count} timed runs`
+            ? `90th percentile ${formatDuration(runtimes.p90Seconds)} · ${runtimes.count} of ${runtimes.eligible} pass/fail runs timed`
             : 'No usable completed run timings'}
         />
         <MetricBlock
