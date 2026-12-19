@@ -94,6 +94,8 @@ export function crashRateOverview(releases: readonly CrashSample[]) {
     observed: observedCrashes / sessions,
     baseline: expectedCrashes / sessions,
     pairedSessions: sessions,
+    observedCrashes,
+    expectedCrashes,
   };
 }
 
