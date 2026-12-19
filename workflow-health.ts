@@ -112,10 +112,13 @@ export function workflowTiming(run: WorkflowTimestamps, fetchedAt: string) {
 
 export function summarizeWorkflowRuntimes(runs: readonly (WorkflowRunOutcome & WorkflowTimestamps)[]) {
   const durations: number[] = [];
+  let eligible = 0;
 
   for (const run of runs) {
-    if (run.status !== 'completed' || !run.run_started_at ||
+    if (run.status !== 'completed' ||
       (run.conclusion !== 'success' && (run.conclusion === null || !failureConclusions.has(run.conclusion)))) continue;
+    eligible += 1;
+    if (!run.run_started_at) continue;
     const seconds = durationSeconds(run.run_started_at, run.updated_at);
     if (seconds !== null) durations.push(seconds);
   }
@@ -126,6 +129,7 @@ export function summarizeWorkflowRuntimes(runs: readonly (WorkflowRunOutcome & W
   durations.sort((left, right) => left - right);
   return {
     count,
+    eligible,
     medianSeconds: medianDuration(durations),
     p90Seconds: durations[Math.ceil(count * 0.9) - 1],
   };
