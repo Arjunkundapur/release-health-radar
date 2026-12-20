@@ -59,3 +59,10 @@ test('marks deadline-driven aborts as a timeout', async () => {
   assert.equal(request.didTimeOut(), true);
   request.cancel();
 });
+
+test('honors a zero-second retry window even when the primary reset is later', () => {
+  const limited = new Response(null, { status: 429, headers: {
+    'retry-after': '0', 'x-ratelimit-reset': '400',
+  } });
+  assert.equal(githubSignalFailure([limited], 100000), 'GitHub rate limit reached. You can retry now.');
+});

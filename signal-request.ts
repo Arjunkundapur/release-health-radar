@@ -41,6 +41,7 @@ export function githubSignalFailure(responses: readonly SignalResponse[], now = 
     (status === 403 && (headers.get('x-ratelimit-remaining') === '0' || headers.has('retry-after'))));
   if (limited.length > 0) {
     const seconds = Math.max(...limited.map(({ headers }) => retryDelay(headers, now)));
+    if (seconds === 0) return 'GitHub rate limit reached. You can retry now.';
     if (seconds > 0) {
       const delay = seconds < 60 ? `${seconds}s` : `${Math.ceil(seconds / 60)}m`;
       return `GitHub rate limit reached. Try again in ${delay}.`;
@@ -54,11 +55,11 @@ function retryDelay(headers: Headers, now: number) {
   const retry = headers.get('retry-after');
   if (retry !== null) {
     const seconds = /^\d+$/.test(retry) ? Number(retry) : Math.ceil((Date.parse(retry) - now) / 1000);
-    if (Number.isFinite(seconds) && seconds > 0) return seconds;
+    if (Number.isFinite(seconds)) return Math.max(0, seconds);
   }
 
   const reset = headers.get('x-ratelimit-reset');
-  if (reset === null || !/^\d+$/.test(reset)) return 0;
+  if (reset === null || !/^\d+$/.test(reset)) return -1;
   const seconds = Math.ceil((Number(reset) * 1000 - now) / 1000);
-  return Number.isFinite(seconds) ? Math.max(0, seconds) : 0;
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : -1;
 }
