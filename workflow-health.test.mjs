@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatRelativeTime, formatWorkflowDuration, scopeWorkflowRuns, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health.ts';
+import { formatRelativeTime, formatWorkflowDuration, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health.ts';
 
 test('shows elapsed runtime without rounding up at unit boundaries', () => {
   assert.equal(formatWorkflowDuration(0), '0s');
@@ -153,4 +153,14 @@ test('reports an unavailable rate for an empty sample or a sample without pass/f
 test('reports a perfect rate when every decisive run passes', () => {
   const runs = [completed('success'), completed('cancelled')];
   assert.deepEqual(summarizeWorkflowRuns(runs), { passed: 1, failed: 0, unfinished: 0, excluded: 1, successRate: 1 });
+});
+
+test('filters runs by exact trigger after branch scoping and retains legacy runs in the all-triggers view', () => {
+  const pull = { head_branch: 'main', event: 'pull_request' };
+  const push = { head_branch: 'main', event: 'push' };
+  const legacy = { head_branch: 'main' };
+  const branch = scopeWorkflowRuns([pull, push, legacy, { ...push, head_branch: 'dev' }], 'main');
+  assert.deepEqual(scopeWorkflowTrigger(branch, 'push'), [push]);
+  assert.deepEqual(scopeWorkflowTrigger(branch, 'schedule'), []);
+  assert.equal(scopeWorkflowTrigger(branch, null), branch);
 });

@@ -16,7 +16,7 @@ import { createSignalRequest, GitHubSignalResponseError, resolveSignalResponses 
 import { pipelineChecks, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health';
 import { assessRelease, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, hasSessionSample, hasValidRollout, rankReleaseRisk, rolloutRules, summarizeTrackedSessions } from './release-health';
 import type { AnomalyFilter, PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
-import { formatRelativeTime, formatWorkflowDuration as formatDuration, scopeWorkflowRuns, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health';
+import { formatRelativeTime, formatWorkflowDuration as formatDuration, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health';
 
 type PlatformFilter = 'All' | PlatformName;
 type TabKey = 'health' | 'anomalies' | 'pipeline' | 'oss';
@@ -35,6 +35,7 @@ type GitHubWorkflowRun = {
   status: string;
   conclusion: string | null;
   head_branch: string;
+  event?: string;
   created_at: string;
   run_attempt?: number;
   run_started_at?: string | null;
@@ -640,6 +641,7 @@ function PipelineView({
 
 function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () => void }) {
   const [branch, setBranch] = useState<string | null>(null);
+  const [trigger, setTrigger] = useState<string | null>(null);
   const [failuresOnly, setFailuresOnly] = useState(false);
   if (state.loading && !state.data) {
     return (
@@ -666,7 +668,10 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
   const { repository, workflowRuns, commits, fetchedAt } = state.data;
   const branches = [...new Set(workflowRuns.map((run) => run.head_branch).filter(Boolean))].sort();
   const branchOptions = [...new Set([...(branch === null ? [] : [branch]), ...branches])].sort();
-  const scopedRuns = scopeWorkflowRuns(workflowRuns, branch);
+  const branchRuns = scopeWorkflowRuns(workflowRuns, branch);
+  const triggers = [...new Set(branchRuns.flatMap(run => run.event ? [run.event] : []))].sort();
+  const activeTrigger = trigger !== null && triggers.includes(trigger) ? trigger : null;
+  const scopedRuns = scopeWorkflowTrigger(branchRuns, activeTrigger);
   const { passed, failed, unfinished, excluded, successRate } = summarizeWorkflowRuns(scopedRuns);
   const runtimes = summarizeWorkflowRuntimes(scopedRuns);
   const queueWait = summarizeWorkflowQueueWait(scopedRuns);
@@ -693,11 +698,29 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
               key={option === null ? 'scope:all' : `branch:${option}`}
               accessibilityRole="button"
               accessibilityState={{ selected: branch === option }}
-              onPress={() => setBranch(option)}
+              onPress={() => { setBranch(option); setTrigger(null); }}
               style={[styles.tabButton, branch === option && styles.tabButtonActive]}
             >
               <Text style={[styles.tabText, branch === option && styles.tabTextActive]}>
                 {option ?? 'All CI branches'}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      )}
+
+      {triggers.length > 1 && (
+        <ScrollView horizontal contentContainerStyle={[styles.heroGrid, { flexWrap: 'nowrap' }]}>
+          {[null, ...triggers].map((option) => (
+            <Pressable
+              key={option === null ? 'all-triggers' : option}
+              accessibilityRole="button"
+              accessibilityState={{ selected: activeTrigger === option }}
+              onPress={() => setTrigger(option)}
+              style={[styles.tabButton, activeTrigger === option && styles.tabButtonActive]}
+            >
+              <Text style={[styles.tabText, activeTrigger === option && styles.tabTextActive]}>
+                {option?.replace(/_/g, ' ') ?? 'All CI triggers'}
               </Text>
             </Pressable>
           ))}
