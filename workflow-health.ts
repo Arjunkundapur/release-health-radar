@@ -29,6 +29,10 @@ export function scopeWorkflowRuns<T extends { head_branch: string }>(
   return branch === null ? runs : runs.filter((run) => run.head_branch === branch);
 }
 
+export function scopeWorkflowTrigger<T extends { event?: string }>(runs: readonly T[], trigger: string | null) {
+  return trigger === null ? runs : runs.filter((run) => run.event === trigger);
+}
+
 export function summarizeWorkflowReruns(runs: readonly { run_attempt?: number }[]) {
   let known = 0;
   let rerun = 0;
