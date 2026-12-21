@@ -33,11 +33,19 @@ export function scopeWorkflowTrigger<T extends { event?: string }>(runs: readonl
   return trigger === null ? runs : runs.filter((run) => run.event === trigger);
 }
 
+function isKnownAttempt(attempt: number | undefined): attempt is number {
+  return typeof attempt === 'number' && Number.isSafeInteger(attempt) && attempt >= 1;
+}
+
+export function describeRerunAttempt(attempt: number | undefined) {
+  return isKnownAttempt(attempt) && attempt > 1 ? `Attempt ${attempt}` : null;
+}
+
 export function summarizeWorkflowReruns(runs: readonly { run_attempt?: number }[]) {
   let known = 0;
   let rerun = 0;
   for (const { run_attempt: attempt } of runs) {
-    if (typeof attempt !== 'number' || !Number.isSafeInteger(attempt) || attempt < 1) continue;
+    if (!isKnownAttempt(attempt)) continue;
     known += 1;
     if (attempt > 1) rerun += 1;
   }

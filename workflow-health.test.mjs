@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatRelativeTime, formatWorkflowDuration, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health.ts';
+import { describeRerunAttempt, formatRelativeTime, formatWorkflowDuration, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health.ts';
 
 test('shows elapsed runtime without rounding up at unit boundaries', () => {
   assert.equal(formatWorkflowDuration(0), '0s');
@@ -163,4 +163,12 @@ test('filters runs by exact trigger after branch scoping and retains legacy runs
   assert.deepEqual(scopeWorkflowTrigger(branch, 'push'), [push]);
   assert.deepEqual(scopeWorkflowTrigger(branch, 'schedule'), []);
   assert.equal(scopeWorkflowTrigger(branch, null), branch);
+});
+
+test('labels known reruns and omits first or unknown attempts', () => {
+  assert.equal(describeRerunAttempt(2), 'Attempt 2');
+  assert.equal(describeRerunAttempt(7), 'Attempt 7');
+  for (const attempt of [1, undefined, 0, 1.5, Infinity]) {
+    assert.equal(describeRerunAttempt(attempt), null);
+  }
 });
