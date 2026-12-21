@@ -16,7 +16,7 @@ import { createSignalRequest, GitHubSignalResponseError, resolveSignalResponses 
 import { pipelineChecks, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health';
 import { assessRelease, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, hasSessionSample, hasValidRollout, rankReleaseRisk, rolloutRules, summarizeTrackedSessions } from './release-health';
 import type { AnomalyFilter, PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
-import { formatRelativeTime, formatWorkflowDuration as formatDuration, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health';
+import { describeRerunAttempt, formatRelativeTime, formatWorkflowDuration as formatDuration, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health';
 
 type PlatformFilter = 'All' | PlatformName;
 type TabKey = 'health' | 'anomalies' | 'pipeline' | 'oss';
@@ -796,6 +796,7 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
       {visibleRuns.map((run) => {
         const outcome = run.conclusion ?? run.status;
         const timing = workflowTiming(run, fetchedAt);
+        const attempt = describeRerunAttempt(run.run_attempt);
         const successful = outcome === 'success';
         const active = outcome === 'in_progress' || outcome === 'queued';
         return (
@@ -806,6 +807,7 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
               </Text>
               <Text numberOfLines={1} style={styles.ossRowMeta}>
                 {run.head_branch} | {formatRelativeTime(run.created_at)}
+                {attempt && ` | ${attempt}`}
                 {timing && ` | ${formatDuration(timing.seconds)} ${timing.kind === 'elapsed' ? 'elapsed at refresh' : 'runtime (est.)'}`}
               </Text>
             </View>
