@@ -66,3 +66,16 @@ test('honors a zero-second retry window even when the primary reset is later', (
   } });
   assert.equal(githubSignalFailure([limited], 100000), 'GitHub rate limit reached. You can retry now.');
 });
+
+test('does not signal an immediate retry while a sibling limit has no reset guidance', () => {
+  const ready = new Response(null, { status: 429, headers: { 'retry-after': '0' } });
+  const unknown = new Response(null, { status: 429 });
+  assert.equal(githubSignalFailure([ready, unknown], 100000), 'GitHub rate limit reached. Try again later.');
+});
+
+test('waits for the known primary reset when the response also says to retry immediately', () => {
+  const response = new Response(null, { status: 403, headers: {
+    'retry-after': '0', 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '400',
+  } });
+  assert.equal(githubSignalFailure([response], 100000), 'GitHub rate limit reached. Try again in 5m.');
+});
