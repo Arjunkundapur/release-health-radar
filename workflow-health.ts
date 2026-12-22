@@ -109,6 +109,20 @@ export function summarizeWorkflowQueueWait(runs: readonly (WorkflowTimestamps & 
   return { count: durations.length, medianSeconds: medianDuration(durations) };
 }
 
+export function oldestQueuedFirstAttempt(runs: readonly {
+  status: string;
+  created_at: string;
+  run_attempt?: number;
+}[], fetchedAt: string) {
+  let oldest: number | null = null;
+  for (const run of runs) {
+    if (run.status !== 'queued' || run.run_attempt !== 1) continue;
+    const seconds = durationSeconds(run.created_at, fetchedAt);
+    if (seconds !== null && (oldest === null || seconds > oldest)) oldest = seconds;
+  }
+  return oldest;
+}
+
 export function workflowTiming(run: WorkflowTimestamps, fetchedAt: string) {
   if (!run.run_started_at || (run.status !== 'completed' && run.status !== 'in_progress')) return null;
 

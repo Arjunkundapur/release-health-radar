@@ -16,7 +16,7 @@ import { createSignalRequest, GitHubSignalResponseError, resolveSignalResponses 
 import { pipelineChecks, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health';
 import { assessRelease, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, hasSessionSample, hasValidRollout, rankReleaseRisk, rolloutRules, summarizeTrackedSessions } from './release-health';
 import type { AnomalyFilter, PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
-import { describeRerunAttempt, formatRelativeTime, formatWorkflowDuration as formatDuration, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health';
+import { describeRerunAttempt, formatRelativeTime, formatWorkflowDuration as formatDuration, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health';
 
 type PlatformFilter = 'All' | PlatformName;
 type TabKey = 'health' | 'anomalies' | 'pipeline' | 'oss';
@@ -675,6 +675,7 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
   const { passed, failed, unfinished, excluded, successRate } = summarizeWorkflowRuns(scopedRuns);
   const runtimes = summarizeWorkflowRuntimes(scopedRuns);
   const queueWait = summarizeWorkflowQueueWait(scopedRuns);
+  const oldestQueued = oldestQueuedFirstAttempt(scopedRuns, fetchedAt);
   const reruns = summarizeWorkflowReruns(scopedRuns);
   const visibleRuns = selectRecentWorkflowRuns(scopedRuns, failuresOnly);
 
@@ -754,6 +755,11 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
           label="Median CI queue wait"
           value={queueWait ? formatDuration(queueWait.medianSeconds) : 'n/a'}
           detail={queueWait ? `First attempts · ${queueWait.count} timed runs` : 'No usable first-attempt start times'}
+        />
+        <MetricBlock
+          label="Oldest queued CI run"
+          value={oldestQueued === null ? 'n/a' : formatDuration(oldestQueued)}
+          detail="First attempts in the selected sample at refresh"
         />
         <MetricBlock
           label="CI rerun share"
