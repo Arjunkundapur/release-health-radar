@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { pipelineChecks, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health.ts';
+import { pipelineChecks, prioritizePipelineChecks, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health.ts';
 
 test('summarizes measured and unavailable pipeline checks separately', () => {
   const sample = { sessions: 1000, schemaErrors: 4, duplicateEvents: 13, lateEvents: NaN };
@@ -84,4 +84,13 @@ test('retains counts but withholds rates and budgets for fractional or unsafe se
     assert.ok(sample.every(({ rate, remainingEvents }) => rate === null && remainingEvents === null));
     assert.equal(summarizePipelineChecks(sample).unavailable, 3);
   }
+});
+
+test('puts measured breaches first while preserving the order within both groups', () => {
+  const rows = pipelineChecks({ sessions: 1000, schemaErrors: 2, duplicateEvents: 13, lateEvents: 27 });
+  const [schema, duplicate, late] = rows;
+  assert.deepEqual(prioritizePipelineChecks(rows), [duplicate, late, schema]);
+  assert.deepEqual(rows, [schema, duplicate, late]);
+  const unknown = pipelineChecks({ sessions: 0, schemaErrors: 2, duplicateEvents: 13, lateEvents: 27 });
+  assert.deepEqual(prioritizePipelineChecks(unknown), unknown);
 });
