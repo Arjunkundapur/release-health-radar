@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { describeRerunAttempt, formatRelativeTime, formatWorkflowDuration, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health.ts';
+import { describeRerunAttempt, formatRelativeTime, formatWorkflowDuration, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health.ts';
 
 test('shows elapsed runtime without rounding up at unit boundaries', () => {
   assert.equal(formatWorkflowDuration(0), '0s');
@@ -171,4 +171,18 @@ test('labels known reruns and omits first or unknown attempts', () => {
   for (const attempt of [1, undefined, 0, 1.5, Infinity]) {
     assert.equal(describeRerunAttempt(attempt), null);
   }
+});
+
+test('finds the oldest currently queued first attempt using the snapshot time', () => {
+  const at = '2026-12-21T10:00:00Z';
+  const queued = { status: 'queued', run_attempt: 1, created_at: '2026-12-21T09:58:00Z' };
+  const ignored = [
+    { ...queued, run_attempt: 2, created_at: '2026-12-20T10:00:00Z' },
+    { ...queued, status: 'in_progress' },
+    { ...queued, created_at: 'invalid' },
+    { ...queued, created_at: '2026-12-21T10:01:00Z' },
+  ];
+  assert.equal(oldestQueuedFirstAttempt([...ignored, { ...queued, created_at: at }, queued], at), 120);
+  assert.equal(oldestQueuedFirstAttempt([{ ...queued, created_at: at }], at), 0);
+  assert.equal(oldestQueuedFirstAttempt(ignored, at), null);
 });
