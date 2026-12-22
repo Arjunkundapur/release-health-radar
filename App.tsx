@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import type { DimensionValue } from 'react-native';
 import { createSignalRequest, GitHubSignalResponseError, resolveSignalResponses } from './signal-request';
-import { pipelineChecks, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health';
+import { pipelineChecks, prioritizePipelineChecks, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health';
 import { assessRelease, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, hasSessionSample, hasValidRollout, rankReleaseRisk, rolloutRules, summarizeTrackedSessions } from './release-health';
 import type { AnomalyFilter, PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
 import { describeRerunAttempt, formatRelativeTime, formatWorkflowDuration as formatDuration, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health';
@@ -605,7 +605,7 @@ function PipelineView({
         <Stat label="Over budget" value={String(coverage.overBudget)} />
         <Stat label="Unavailable" value={String(coverage.unavailable)} />
       </View>
-      {validationRows.map((row) => (
+      {prioritizePipelineChecks(validationRows).map((row) => (
         <View key={row.label} style={styles.validationRow}>
           <View>
             <Text style={styles.validationLabel}>{row.label}</Text>

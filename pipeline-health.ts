@@ -43,3 +43,9 @@ export function summarizePipelineChecks(rows: ReturnType<typeof pipelineChecks>)
   }
   return { withinBudget, overBudget, unavailable };
 }
+
+export function prioritizePipelineChecks(rows: ReturnType<typeof pipelineChecks>) {
+  const overBudget = rows.filter((row) => row.aboveLimit);
+  const other = rows.filter((row) => !row.aboveLimit);
+  return [...overBudget, ...other];
+}
