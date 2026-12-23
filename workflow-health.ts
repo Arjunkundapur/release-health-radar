@@ -69,6 +69,7 @@ export function summarizeWorkflowRuns(runs: readonly WorkflowRunOutcome[]) {
   let passed = 0;
   let failed = 0;
   let unfinished = 0;
+  let cancelled = 0;
   let excluded = 0;
 
   for (const { status, conclusion } of runs) {
@@ -78,13 +79,15 @@ export function summarizeWorkflowRuns(runs: readonly WorkflowRunOutcome[]) {
       passed += 1;
     } else if (conclusion !== null && failureConclusions.has(conclusion)) {
       failed += 1;
+    } else if (conclusion === 'cancelled') {
+      cancelled += 1;
     } else {
       excluded += 1;
     }
   }
 
   const total = passed + failed;
-  return { passed, failed, unfinished, excluded, successRate: total === 0 ? null : passed / total };
+  return { passed, failed, unfinished, cancelled, excluded, successRate: total === 0 ? null : passed / total };
 }
 
 type WorkflowTimestamps = {
