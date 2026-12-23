@@ -672,7 +672,7 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
   const triggers = [...new Set(branchRuns.flatMap(run => run.event ? [run.event] : []))].sort();
   const activeTrigger = trigger !== null && triggers.includes(trigger) ? trigger : null;
   const scopedRuns = scopeWorkflowTrigger(branchRuns, activeTrigger);
-  const { passed, failed, unfinished, excluded, successRate } = summarizeWorkflowRuns(scopedRuns);
+  const { passed, failed, unfinished, cancelled, excluded, successRate } = summarizeWorkflowRuns(scopedRuns);
   const runtimes = summarizeWorkflowRuntimes(scopedRuns);
   const queueWait = summarizeWorkflowQueueWait(scopedRuns);
   const oldestQueued = oldestQueuedFirstAttempt(scopedRuns, fetchedAt);
@@ -737,7 +737,7 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
         <MetricBlock
           label="CI success"
           value={successRate === null ? 'n/a' : `${Math.round(successRate * 100)}%`}
-          detail={`${passed} passed · ${failed} failed\n${unfinished} unfinished · ${excluded} excluded`}
+          detail={`${passed} passed · ${failed} failed\n${unfinished} unfinished · ${cancelled} cancelled · ${excluded} other`}
         />
         <MetricBlock
           label="Repository push"
