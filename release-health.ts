@@ -202,7 +202,13 @@ function rolloutDecision(release: Release, crashLift: number, score: number | nu
   }
 
   if (score === null) {
-    return { status: 'watch', recommendation: 'Hold rollout until startup latency and event quality can be scored.' };
+    const crashNote = exceedsCrashThreshold(crashLift, watchCrashLift)
+      ? ` ${crashEvidence(release, crashLift, watchCrashLift)}.`
+      : '';
+    return {
+      status: 'watch',
+      recommendation: `Hold rollout until startup latency and event quality can be scored.${crashNote}`,
+    };
   }
 
   const watchReasons = [];

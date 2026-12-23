@@ -237,3 +237,13 @@ test('explains a hold caused by a declining health score', () => {
   assert.equal(assessment.status, 'watch');
   assert.match(assessment.recommendation, /health score is 81\/100 \(below 84\)/);
 });
+
+test('keeps measured crash-watch evidence when startup telemetry is missing', () => {
+  const degraded = assessRelease({ ...release, p95StartupMs: NaN, crashes: 135 });
+  assert.equal(degraded.score, null);
+  assert.equal(degraded.status, 'watch');
+  assert.match(degraded.recommendation, /startup latency and event quality/);
+  assert.match(degraded.recommendation, /1\.35x baseline/);
+  const stable = assessRelease({ ...release, p95StartupMs: NaN, crashes: 100 });
+  assert.doesNotMatch(stable.recommendation, /crash rate/);
+});
