@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { describeRerunAttempt, formatRelativeTime, formatWorkflowDuration, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health.ts';
+import { describeRerunAttempt, formatRelativeTime, formatWorkflowDuration, formatWorkflowSampleDates, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health.ts';
 
 test('shows elapsed runtime without rounding up at unit boundaries', () => {
   assert.equal(formatWorkflowDuration(0), '0s');
@@ -185,4 +185,13 @@ test('finds the oldest currently queued first attempt using the snapshot time', 
   assert.equal(oldestQueuedFirstAttempt([...ignored, { ...queued, created_at: at }, queued], at), 120);
   assert.equal(oldestQueuedFirstAttempt([{ ...queued, created_at: at }], at), 0);
   assert.equal(oldestQueuedFirstAttempt(ignored, at), null);
+});
+
+test('describes CI sample dates in UTC independent of order and invalid timestamps', () => {
+  const latest = { created_at: '2026-12-24T00:30:00-02:00' };
+  const earlier = { created_at: '2026-12-24T00:30:00+03:00' };
+  const invalid = { created_at: 'invalid' };
+  assert.equal(formatWorkflowSampleDates([latest, invalid, earlier]), '2026-12-23 to 2026-12-24');
+  assert.equal(formatWorkflowSampleDates([latest, invalid]), '2026-12-24');
+  assert.equal(formatWorkflowSampleDates([invalid]), null);
 });
