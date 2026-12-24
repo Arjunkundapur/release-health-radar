@@ -24,8 +24,8 @@ test('leaves the baseline gap unavailable when exposure or baseline is invalid',
 test('weights observed and baseline crash rates by session volume', () => {
   const lowVolume = { sessions: 100, crashes: 5, baselineCrashRate: 0.02 };
   const highVolume = { sessions: 900, crashes: 9, baselineCrashRate: 0.01 };
-  assert.deepEqual(crashRateOverview([lowVolume, highVolume]), { observed: 0.014, baseline: 0.011, pairedSessions: 1000, observedCrashes: 14, expectedCrashes: 11 });
-  assert.deepEqual(crashRateOverview([lowVolume]), { observed: 0.05, baseline: 0.02, pairedSessions: 100, observedCrashes: 5, expectedCrashes: 2 });
+  assert.deepEqual(crashRateOverview([lowVolume, highVolume]), { observed: 0.014, baseline: 0.011, pairedSessions: 1000, pairedReleases: 2, observedCrashes: 14, expectedCrashes: 11 });
+  assert.deepEqual(crashRateOverview([lowVolume]), { observed: 0.05, baseline: 0.02, pairedSessions: 100, pairedReleases: 1, observedCrashes: 5, expectedCrashes: 2 });
 });
 
 test('omits zero-session records and reports no rate if the entire sample is empty', () => {
@@ -33,7 +33,7 @@ test('omits zero-session records and reports no rate if the entire sample is emp
   const sample = { sessions: 200, crashes: 0, baselineCrashRate: 0.01 };
   assert.equal(crashRateOverview([]), null);
   assert.equal(crashRateOverview([zeroVolume]), null);
-  assert.deepEqual(crashRateOverview([zeroVolume, sample]), { observed: 0, baseline: 0.01, pairedSessions: 200, observedCrashes: 0, expectedCrashes: 2 });
+  assert.deepEqual(crashRateOverview([zeroVolume, sample]), { observed: 0, baseline: 0.01, pairedSessions: 200, pairedReleases: 1, observedCrashes: 0, expectedCrashes: 2 });
 });
 
 const release = {
@@ -173,7 +173,7 @@ test('holds without a comparable baseline and preserves measured telemetry', () 
 test('compares only paired samples and accepts zero for an absolute baseline gap', () => {
   const valid = { sessions: 10, crashes: 1, baselineCrashRate: 0 };
   const invalid = { sessions: 200, crashes: 40, baselineCrashRate: NaN };
-  assert.deepEqual(crashRateOverview([invalid, valid]), { observed: 0.1, baseline: 0, pairedSessions: 10, observedCrashes: 1, expectedCrashes: 0 });
+  assert.deepEqual(crashRateOverview([invalid, valid]), { observed: 0.1, baseline: 0, pairedSessions: 10, pairedReleases: 1, observedCrashes: 1, expectedCrashes: 0 });
   assert.equal(crashRateOverview([invalid]), null);
   assert.deepEqual(crashBaselineGap(valid), { observedCrashes: 1, expectedCrashes: 0, percentagePoints: 10 });
 });
