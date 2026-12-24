@@ -79,6 +79,7 @@ export function crashBaselineGap(release: CrashSample) {
 
 export function crashRateOverview(releases: readonly CrashSample[]) {
   let sessions = 0;
+  let pairedReleases = 0;
   let observedCrashes = 0;
   let expectedCrashes = 0;
 
@@ -86,6 +87,7 @@ export function crashRateOverview(releases: readonly CrashSample[]) {
     if (!hasSessionSample(release.sessions) || !hasCrashCount(release.crashes) ||
       !hasValidBaseline(release.baselineCrashRate)) continue;
     sessions += release.sessions;
+    pairedReleases += 1;
     observedCrashes += release.crashes;
     expectedCrashes += release.sessions * release.baselineCrashRate;
   }
@@ -94,6 +96,7 @@ export function crashRateOverview(releases: readonly CrashSample[]) {
     observed: observedCrashes / sessions,
     baseline: expectedCrashes / sessions,
     pairedSessions: sessions,
+    pairedReleases,
     observedCrashes,
     expectedCrashes,
   };

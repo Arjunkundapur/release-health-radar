@@ -404,6 +404,7 @@ function HealthView({
           <Stat label="Observed in paired sample" value={formatPercent(crashRates.observed)} />
           <Stat label="Baseline in paired sample" value={formatPercent(crashRates.baseline)} />
           <Stat label="Paired sessions" value={formatNumber(crashRates.pairedSessions)} />
+          <Stat label="Paired releases" value={`${crashRates.pairedReleases} of ${releaseScores.length}`} />
           <Stat label="Observed crashes" value={formatNumber(crashRates.observedCrashes)} />
           <Stat label="Expected crashes" value={crashRates.expectedCrashes.toFixed(1)} />
         </View>
