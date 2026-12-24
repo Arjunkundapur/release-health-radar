@@ -52,6 +52,22 @@ export function summarizeWorkflowReruns(runs: readonly { run_attempt?: number }[
   return { known, rerun, share: known > 0 ? rerun / known : null };
 }
 
+export function formatWorkflowSampleDates(runs: readonly { created_at: string }[]) {
+  let earliest = Infinity;
+  let latest = -Infinity;
+  for (const { created_at } of runs) {
+    const timestamp = Date.parse(created_at);
+    if (!Number.isFinite(timestamp)) continue;
+    earliest = Math.min(earliest, timestamp);
+    latest = Math.max(latest, timestamp);
+  }
+  if (earliest === Infinity) return null;
+
+  const start = new Date(earliest).toISOString().slice(0, 10);
+  const end = new Date(latest).toISOString().slice(0, 10);
+  return start === end ? start : `${start} to ${end}`;
+}
+
 export function formatRelativeTime(timestamp: string, now = Date.now()) {
   const time = Date.parse(timestamp);
   if (!Number.isFinite(time) || time > now) return 'time unavailable';

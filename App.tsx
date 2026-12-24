@@ -16,7 +16,7 @@ import { createSignalRequest, GitHubSignalResponseError, resolveSignalResponses 
 import { pipelineChecks, prioritizePipelineChecks, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health';
 import { assessRelease, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, hasSessionSample, hasValidRollout, rankReleaseRisk, rolloutRules, summarizeTrackedSessions } from './release-health';
 import type { AnomalyFilter, PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
-import { describeRerunAttempt, formatRelativeTime, formatWorkflowDuration as formatDuration, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health';
+import { describeRerunAttempt, formatRelativeTime, formatWorkflowDuration as formatDuration, formatWorkflowSampleDates, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health';
 
 type PlatformFilter = 'All' | PlatformName;
 type TabKey = 'health' | 'anomalies' | 'pipeline' | 'oss';
@@ -672,6 +672,7 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
   const triggers = [...new Set(branchRuns.flatMap(run => run.event ? [run.event] : []))].sort();
   const activeTrigger = trigger !== null && triggers.includes(trigger) ? trigger : null;
   const scopedRuns = scopeWorkflowTrigger(branchRuns, activeTrigger);
+  const sampleDates = formatWorkflowSampleDates(scopedRuns);
   const { passed, failed, unfinished, cancelled, excluded, successRate } = summarizeWorkflowRuns(scopedRuns);
   const runtimes = summarizeWorkflowRuntimes(scopedRuns);
   const queueWait = summarizeWorkflowQueueWait(scopedRuns);
@@ -728,6 +729,9 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
         </ScrollView>
       )}
 
+      <Text style={styles.sectionHint}>
+        {scopedRuns.length} sampled CI runs{sampleDates ? ` · ${sampleDates} UTC` : ''}
+      </Text>
       <View style={styles.heroGrid}>
         <MetricBlock
           label="Stars"
