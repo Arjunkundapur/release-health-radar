@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { pipelineChecks, prioritizePipelineChecks, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health.ts';
+import { pipelineChecks, pipelineReleaseSummary, prioritizePipelineChecks, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health.ts';
 
 test('summarizes measured and unavailable pipeline checks separately', () => {
   const sample = { sessions: 1000, schemaErrors: 4, duplicateEvents: 13, lateEvents: NaN };
@@ -93,4 +93,13 @@ test('puts measured breaches first while preserving the order within both groups
   assert.deepEqual(rows, [schema, duplicate, late]);
   const unknown = pipelineChecks({ sessions: 0, schemaErrors: 2, duplicateEvents: 13, lateEvents: 27 });
   assert.deepEqual(prioritizePipelineChecks(unknown), unknown);
+});
+
+test('release picker distinguishes partial coverage from all checks within budget', () => {
+  const sample = { sessions: 1000, schemaErrors: 4, duplicateEvents: 12, lateEvents: 26 };
+  assert.equal(pipelineReleaseSummary(sample), 'All within budget');
+  assert.equal(pipelineReleaseSummary({ ...sample, sessions: 999 }), '3 over budget');
+  assert.equal(pipelineReleaseSummary({ ...sample, sessions: 0 }), '3 unavailable');
+  assert.equal(pipelineReleaseSummary({ ...sample, schemaErrors: 5, lateEvents: NaN }),
+    '1 over budget · 1 unavailable');
 });

@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import type { DimensionValue } from 'react-native';
 import { createSignalRequest, GitHubSignalResponseError, resolveSignalResponses } from './signal-request';
-import { pipelineChecks, prioritizePipelineChecks, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health';
+import { pipelineChecks, pipelineReleaseSummary, prioritizePipelineChecks, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health';
 import { assessRelease, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, hasSessionSample, hasValidRollout, rankReleaseRisk, rolloutRules, summarizeTrackedSessions } from './release-health';
 import type { AnomalyFilter, PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
 import { describeRerunAttempt, formatRelativeTime, formatWorkflowDuration as formatDuration, formatWorkflowSampleDates, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowFailureBreakdown, workflowTiming } from './workflow-health';
@@ -572,17 +572,18 @@ function PipelineView({
         <View style={styles.tabBar}>
           {choices.map((release) => {
             const selected = release.id === selectedRelease.id;
+            const summary = pipelineReleaseSummary(release);
             return (
               <Pressable
                 key={release.id}
                 accessibilityRole="button"
-                accessibilityLabel={`${release.label} on ${release.platform}`}
+                accessibilityLabel={`${release.label} on ${release.platform}, ${summary}`}
                 accessibilityState={{ selected }}
                 onPress={() => onSelect(release.id)}
                 style={[styles.tabButton, selected && styles.tabButtonActive]}
               >
                 <Text style={[styles.tabText, selected && styles.tabTextActive]}>
-                  {release.label} · {release.platform}
+                  {release.label} · {release.platform}{"\n"}{summary}
                 </Text>
               </Pressable>
             );
