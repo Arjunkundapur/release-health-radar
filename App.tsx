@@ -16,7 +16,7 @@ import { createSignalRequest, GitHubSignalResponseError, resolveSignalResponses 
 import { pipelineChecks, prioritizePipelineChecks, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health';
 import { assessRelease, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, hasSessionSample, hasValidRollout, rankReleaseRisk, rolloutRules, summarizeTrackedSessions } from './release-health';
 import type { AnomalyFilter, PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
-import { describeRerunAttempt, formatRelativeTime, formatWorkflowDuration as formatDuration, formatWorkflowSampleDates, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health';
+import { describeRerunAttempt, formatRelativeTime, formatWorkflowDuration as formatDuration, formatWorkflowSampleDates, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowFailureBreakdown, workflowTiming } from './workflow-health';
 
 type PlatformFilter = 'All' | PlatformName;
 type TabKey = 'health' | 'anomalies' | 'pipeline' | 'oss';
@@ -675,6 +675,7 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
   const scopedRuns = scopeWorkflowTrigger(branchRuns, activeTrigger);
   const sampleDates = formatWorkflowSampleDates(scopedRuns);
   const { passed, failed, unfinished, cancelled, excluded, successRate } = summarizeWorkflowRuns(scopedRuns);
+  const breakdown = workflowFailureBreakdown(scopedRuns);
   const runtimes = summarizeWorkflowRuntimes(scopedRuns);
   const queueWait = summarizeWorkflowQueueWait(scopedRuns);
   const oldestQueued = oldestQueuedFirstAttempt(scopedRuns, fetchedAt);
@@ -772,6 +773,12 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
           detail={reruns.known === 0 ? 'No known attempt numbers' : `${reruns.rerun} of ${reruns.known} runs with known attempts`}
         />
       </View>
+
+      {failed > 0 && (
+        <Text style={styles.sectionHint}>
+          Failed runs · {breakdown.failures} failures · {breakdown.startup} startup failures · {breakdown.timeouts} timeouts
+        </Text>
+      )}
 
       {state.error && (
         <View style={styles.inlineWarning}>

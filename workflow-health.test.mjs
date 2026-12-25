@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { describeRerunAttempt, formatRelativeTime, formatWorkflowDuration, formatWorkflowSampleDates, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowTiming } from './workflow-health.ts';
+import { describeRerunAttempt, formatRelativeTime, formatWorkflowDuration, formatWorkflowSampleDates, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowFailureBreakdown, workflowTiming } from './workflow-health.ts';
 
 test('shows elapsed runtime without rounding up at unit boundaries', () => {
   assert.equal(formatWorkflowDuration(0), '0s');
@@ -194,4 +194,16 @@ test('describes CI sample dates in UTC independent of order and invalid timestam
   assert.equal(formatWorkflowSampleDates([latest, invalid, earlier]), '2026-12-23 to 2026-12-24');
   assert.equal(formatWorkflowSampleDates([latest, invalid]), '2026-12-24');
   assert.equal(formatWorkflowSampleDates([invalid]), null);
+});
+
+test('splits scoped failures by conclusion across the entire sample', () => {
+  const runs = ['success', 'cancelled', null, 'skipped', 'neutral', 'failure', 'failure',
+    'startup_failure', 'timed_out'].map(conclusion => ({ status: 'completed', conclusion, event: 'push' }));
+  runs.push({ status: 'completed', conclusion: 'failure', event: 'schedule' },
+    { status: 'in_progress', conclusion: 'failure', event: 'push' });
+  const scoped = scopeWorkflowTrigger(runs, 'push');
+  const counts = workflowFailureBreakdown(scoped);
+  assert.deepEqual(counts, { failures: 2, startup: 1, timeouts: 1 });
+  assert.equal(Object.values(counts).reduce((a, b) => a + b), summarizeWorkflowRuns(scoped).failed);
+  assert.deepEqual(workflowFailureBreakdown([]), { failures: 0, startup: 0, timeouts: 0 });
 });

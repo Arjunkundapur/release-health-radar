@@ -194,3 +194,18 @@ function durationSeconds(startTime: string, endTime: string) {
     ? Math.round((end - start) / 1000)
     : null;
 }
+
+export function workflowFailureBreakdown(runs: readonly WorkflowRunOutcome[]) {
+  let failures = 0;
+  let startup = 0;
+  let timeouts = 0;
+  for (const run of runs) {
+    if (run.status !== 'completed') continue;
+    switch (run.conclusion) {
+      case 'failure': failures += 1; break;
+      case 'startup_failure': startup += 1; break;
+      case 'timed_out': timeouts += 1; break;
+    }
+  }
+  return { failures, startup, timeouts };
+}
