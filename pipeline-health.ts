@@ -49,3 +49,11 @@ export function prioritizePipelineChecks(rows: ReturnType<typeof pipelineChecks>
   const other = rows.filter((row) => !row.aboveLimit);
   return [...overBudget, ...other];
 }
+
+export function pipelineReleaseSummary(sample: PipelineSample) {
+  const { overBudget, unavailable } = summarizePipelineChecks(pipelineChecks(sample));
+  const warnings = [];
+  if (overBudget) warnings.push(`${overBudget} over budget`);
+  if (unavailable) warnings.push(`${unavailable} unavailable`);
+  return warnings.join(' · ') || 'All within budget';
+}
