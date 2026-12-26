@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { describeRerunAttempt, formatRelativeTime, formatWorkflowDuration, formatWorkflowSampleDates, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowFailureBreakdown, workflowTiming } from './workflow-health.ts';
+import { describeRerunAttempt, formatRelativeTime, formatWorkflowDuration, formatWorkflowSampleDates, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowFailureBreakdown, workflowOptions, scopeWorkflowName, firstAttemptOutcomes, feedbackTime, failedRuntime, workflowBacklog, workflowTiming } from './workflow-health.ts';
 
 test('shows elapsed runtime without rounding up at unit boundaries', () => {
   assert.equal(formatWorkflowDuration(0), '0s');
@@ -206,4 +206,45 @@ test('splits scoped failures by conclusion across the entire sample', () => {
   assert.deepEqual(counts, { failures: 2, startup: 1, timeouts: 1 });
   assert.equal(Object.values(counts).reduce((a, b) => a + b), summarizeWorkflowRuns(scoped).failed);
   assert.deepEqual(workflowFailureBreakdown([]), { failures: 0, startup: 0, timeouts: 0 });
+});
+
+test('retains a selected trigger after refresh even when the new sample has no matches', () => {
+  assert.deepEqual(workflowOptions(['push', 'push', undefined], 'schedule'), ['push','schedule']);
+  assert.deepEqual(workflowOptions([], 'schedule'), ['schedule']);
+  assert.deepEqual(workflowOptions(['push'], null), ['push']);
+});
+
+test('workflow selection scopes metrics within a trigger without prefix matches', () => {
+  const runs = [{name:'Build',event:'push'}, {name:'Build iOS',event:'push'}, {name:'Build',event:'schedule'}];
+  assert.deepEqual(scopeWorkflowName(scopeWorkflowTrigger(runs, 'push'), 'Build'), [runs[0]]);
+  assert.equal(scopeWorkflowName(runs, null), runs);
+  assert.deepEqual(scopeWorkflowName(runs, 'deleted'), []);
+});
+
+const green = {status:'completed', conclusion:'success', run_attempt:1,
+  created_at:'2026-12-01T00:00:00Z', run_started_at:'2026-12-01T00:01:00Z', updated_at:'2026-12-01T00:03:00Z'};
+const red = {...green, conclusion:'failure', updated_at:'2026-12-01T00:02:00Z'};
+
+test('success for runs still on attempt one excludes reruns and missing attempt metadata', () => {
+  const result = firstAttemptOutcomes([green, red, {...red, run_attempt:2}, {...green, run_attempt:undefined}]);
+  assert.equal(result.successRate, 0.5);
+  assert.equal(firstAttemptOutcomes([{...green, run_attempt:2}]).successRate, null);
+});
+
+test('feedback time includes queueing but excludes reruns, bad clocks and cancellations', () => {
+  assert.deepEqual(feedbackTime([green, red, {...green, run_attempt:2}, {...green, created_at:'bad'},
+    {...green, conclusion:'cancelled'}]), {count:2, median:150});
+  assert.equal(feedbackTime([{...red, status:'in_progress'}]), null);
+});
+
+test('failed runtime sums only valid execution windows and distinguishes zero from missing', () => {
+  assert.deepEqual(failedRuntime([green, red, {...red, conclusion:'timed_out'},
+    {...red, run_started_at:null}]), {seconds:120, count:2});
+  assert.equal(failedRuntime([green]), null);
+  assert.deepEqual(failedRuntime([{...red, updated_at:red.run_started_at}]), {seconds:0,count:1});
+});
+
+test('backlog separates queued runs from active and other unfinished states', () => {
+  const runs = ['completed','queued','waiting','requested','in_progress'].map(status => ({status,conclusion:null}));
+  assert.deepEqual(workflowBacklog(runs), {queued:1,running:1,other:2});
 });

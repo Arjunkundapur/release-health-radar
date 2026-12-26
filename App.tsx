@@ -16,7 +16,7 @@ import { createSignalRequest, GitHubSignalResponseError, resolveSignalResponses 
 import { pipelineChecks, pipelineReleaseSummary, prioritizePipelineChecks, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health';
 import { assessRelease, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, hasSessionSample, hasValidRollout, rankReleaseRisk, rolloutRules, summarizeTrackedSessions } from './release-health';
 import type { AnomalyFilter, PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
-import { describeRerunAttempt, formatRelativeTime, formatWorkflowDuration as formatDuration, formatWorkflowSampleDates, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowFailureBreakdown, workflowTiming } from './workflow-health';
+import { describeRerunAttempt, formatRelativeTime, formatWorkflowDuration as formatDuration, formatWorkflowSampleDates, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowFailureBreakdown, workflowOptions, scopeWorkflowName, firstAttemptOutcomes, feedbackTime, failedRuntime, workflowBacklog, workflowTiming } from './workflow-health';
 
 type PlatformFilter = 'All' | PlatformName;
 type TabKey = 'health' | 'anomalies' | 'pipeline' | 'oss';
@@ -644,6 +644,7 @@ function PipelineView({
 function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () => void }) {
   const [branch, setBranch] = useState<string | null>(null);
   const [trigger, setTrigger] = useState<string | null>(null);
+  const [workflow, setWorkflow] = useState<string | null>(null);
   const [failuresOnly, setFailuresOnly] = useState(false);
   if (state.loading && !state.data) {
     return (
@@ -671,9 +672,14 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
   const branches = [...new Set(workflowRuns.map((run) => run.head_branch).filter(Boolean))].sort();
   const branchOptions = [...new Set([...(branch === null ? [] : [branch]), ...branches])].sort();
   const branchRuns = scopeWorkflowRuns(workflowRuns, branch);
-  const triggers = [...new Set(branchRuns.flatMap(run => run.event ? [run.event] : []))].sort();
-  const activeTrigger = trigger !== null && triggers.includes(trigger) ? trigger : null;
-  const scopedRuns = scopeWorkflowTrigger(branchRuns, activeTrigger);
+  const triggers = workflowOptions(branchRuns.map(run => run.event), trigger);
+  const triggered = scopeWorkflowTrigger(branchRuns, trigger);
+  const names = workflowOptions(triggered.map(run => run.name), workflow);
+  const scopedRuns = scopeWorkflowName(triggered, workflow);
+  const first = firstAttemptOutcomes(scopedRuns);
+  const feedback = feedbackTime(scopedRuns);
+  const failedTime = failedRuntime(scopedRuns);
+  const backlog = workflowBacklog(scopedRuns);
   const sampleDates = formatWorkflowSampleDates(scopedRuns);
   const { passed, failed, unfinished, cancelled, excluded, successRate } = summarizeWorkflowRuns(scopedRuns);
   const breakdown = workflowFailureBreakdown(scopedRuns);
@@ -703,7 +709,7 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
               key={option === null ? 'scope:all' : `branch:${option}`}
               accessibilityRole="button"
               accessibilityState={{ selected: branch === option }}
-              onPress={() => { setBranch(option); setTrigger(null); }}
+              onPress={() => { setBranch(option); setTrigger(null); setWorkflow(null); }}
               style={[styles.tabButton, branch === option && styles.tabButtonActive]}
             >
               <Text style={[styles.tabText, branch === option && styles.tabTextActive]}>
@@ -714,18 +720,36 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
         </ScrollView>
       )}
 
-      {triggers.length > 1 && (
+      {(triggers.length > 1 || trigger !== null) && (
         <ScrollView horizontal contentContainerStyle={[styles.heroGrid, { flexWrap: 'nowrap' }]}>
           {[null, ...triggers].map((option) => (
             <Pressable
               key={option === null ? 'all-triggers' : option}
               accessibilityRole="button"
-              accessibilityState={{ selected: activeTrigger === option }}
-              onPress={() => setTrigger(option)}
-              style={[styles.tabButton, activeTrigger === option && styles.tabButtonActive]}
+              accessibilityState={{ selected: trigger === option }}
+              onPress={() => { setTrigger(option); setWorkflow(null); }}
+              style={[styles.tabButton, trigger === option && styles.tabButtonActive]}
             >
-              <Text style={[styles.tabText, activeTrigger === option && styles.tabTextActive]}>
+              <Text style={[styles.tabText, trigger === option && styles.tabTextActive]}>
                 {option?.replace(/_/g, ' ') ?? 'All CI triggers'}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      )}
+
+      {(names.length > 1 || workflow !== null) && (
+        <ScrollView horizontal contentContainerStyle={[styles.heroGrid, { flexWrap: 'nowrap' }]}>
+          {[null, ...names].map((option) => (
+            <Pressable
+              key={option === null ? 'all-workflows' : `name:${option}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected: workflow === option }}
+              onPress={() => setWorkflow(option)}
+              style={[styles.tabButton, workflow === option && styles.tabButtonActive]}
+            >
+              <Text style={[styles.tabText, workflow === option && styles.tabTextActive]}>
+                {option ?? 'All workflows'}
               </Text>
             </Pressable>
           ))}
@@ -744,12 +768,27 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
         <MetricBlock
           label="CI success"
           value={successRate === null ? 'n/a' : `${Math.round(successRate * 100)}%`}
-          detail={`${passed} passed · ${failed} failed\n${unfinished} unfinished · ${cancelled} cancelled · ${excluded} other`}
+          detail={`${passed} passed · ${failed} failed\n${unfinished} unfinished (${backlog.queued} queued, ${backlog.running} running, ${backlog.other} other) · ${cancelled} cancelled · ${excluded} other`}
         />
         <MetricBlock
           label="Repository push"
           value={formatRelativeTime(repository.pushed_at)}
           detail={`${formatNumber(repository.open_issues_count)} open issues + PRs`}
+        />
+        <MetricBlock
+          label="Success on unretried runs"
+          value={first.successRate === null ? 'n/a' : formatPercent(first.successRate)}
+          detail={`${first.passed} passed · ${first.failed} failed · excludes reruns`}
+        />
+        <MetricBlock
+          label="Median CI feedback"
+          value={feedback ? formatDuration(feedback.median) : 'n/a'}
+          detail={feedback ? `Created to last update · ${feedback.count} first-attempt results` : 'No timed first-attempt results'}
+        />
+        <MetricBlock
+          label="Failed CI runtime"
+          value={failedTime ? formatDuration(failedTime.seconds) : 'n/a'}
+          detail={`Sum of estimated durations · ${failedTime?.count ?? 0} of ${failed} failures timed`}
         />
         <MetricBlock
           label="Median CI runtime"
@@ -810,7 +849,7 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
         <Text style={[styles.tabText, failuresOnly && styles.tabTextActive]}>Failures only</Text>
       </Pressable>
       {visibleRuns.length === 0 && (
-        <Text style={styles.sectionHint}>{failuresOnly ? 'No failures in this branch sample.' : 'No non-skipped runs in this branch selection.'}</Text>
+        <Text style={styles.sectionHint}>{failuresOnly ? 'No failures in this selection.' : 'No non-skipped runs in this selection.'}</Text>
       )}
       {visibleRuns.map((run) => {
         const outcome = run.conclusion ?? run.status;
