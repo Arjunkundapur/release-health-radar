@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assessRelease, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, rankReleaseRisk, summarizeTrackedSessions } from './release-health.ts';
+import { assessRelease, scoreCoverage, largestCrashExcess, formatCrashGap, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, rankReleaseRisk, summarizeTrackedSessions } from './release-health.ts';
 
 test('shows measured exposure without allowing invalid counts to poison the total', () => {
   const samples = [100, NaN, 250, 5.5, -4, 0].map(sessions => ({ sessions }));
@@ -246,4 +246,32 @@ test('keeps measured crash-watch evidence when startup telemetry is missing', ()
   assert.match(degraded.recommendation, /1\.35x baseline/);
   const stable = assessRelease({ ...release, p95StartupMs: NaN, crashes: 100 });
   assert.doesNotMatch(stable.recommendation, /crash rate/);
+});
+
+test('score coverage weights sessions and counts zero scores as measured', () => {
+  assert.deepEqual(scoreCoverage([{score:0,sessions:10},{score:null,sessions:90},{score:null,sessions:NaN}]),
+    {scored:1,sessionShare:0.1});
+  assert.equal(scoreCoverage([]).sessionShare, null);
+  assert.equal(scoreCoverage([{score:null,sessions:3}]).sessionShare, 0);
+});
+
+test('largest excess ranks absolute impact rather than rate and skips missing baselines', () => {
+  const small = {sessions:10, crashes:2, baselineCrashRate:0.1};
+  const large = {sessions:1000, crashes:13, baselineCrashRate:0.01};
+  assert.deepEqual(largestCrashExcess([small,large,{...large,baselineCrashRate:NaN}]), {release:large,excess:3});
+  assert.equal(largestCrashExcess([{...large,crashes:9},{...large,crashes:10}]), null);
+});
+
+test('small crash gaps preserve direction without negative zero', () => {
+  assert.equal(formatCrashGap(-0.001), '<0.01 pp below');
+  assert.equal(formatCrashGap(0.004), '<0.01 pp above');
+  assert.equal(formatCrashGap(0), '0.00 pp');
+  assert.equal(formatCrashGap(-0.25), '-0.25 pp');
+});
+
+test('alert exposure follows action filters and preserves missing sessions', () => {
+  const rows = [{status:'pause',sessions:20},{status:'watch',sessions:4},{status:'pause',sessions:NaN},
+    {status:'healthy',sessions:500}];
+  assert.deepEqual(summarizeTrackedSessions(filterReleaseAnomalies(rows,'pause')), {total:20,measured:1,missing:1});
+  assert.equal(summarizeTrackedSessions(filterReleaseAnomalies(rows,'all')).total,24);
 });

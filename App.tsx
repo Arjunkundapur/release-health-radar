@@ -14,7 +14,7 @@ import {
 import type { DimensionValue } from 'react-native';
 import { createSignalRequest, GitHubSignalResponseError, resolveSignalResponses } from './signal-request';
 import { pipelineChecks, pipelineReleaseSummary, prioritizePipelineChecks, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health';
-import { assessRelease, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, hasSessionSample, hasValidRollout, rankReleaseRisk, rolloutRules, summarizeTrackedSessions } from './release-health';
+import { assessRelease, scoreCoverage, largestCrashExcess, formatCrashGap, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, hasSessionSample, hasValidRollout, rankReleaseRisk, rolloutRules, summarizeTrackedSessions } from './release-health';
 import type { AnomalyFilter, PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
 import { describeRerunAttempt, formatRelativeTime, formatWorkflowDuration as formatDuration, formatWorkflowSampleDates, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowFailureBreakdown, workflowOptions, scopeWorkflowName, firstAttemptOutcomes, feedbackTime, failedRuntime, workflowBacklog, workflowTiming } from './workflow-health';
 
@@ -393,12 +393,24 @@ function HealthView({
   crashRates: ReturnType<typeof crashRateOverview>;
 }) {
   const barScale = crashBarScale(releaseScores);
+  const coverage = scoreCoverage(releaseScores);
+  const largest = largestCrashExcess(releaseScores);
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Release health</Text>
         <Text style={styles.sectionHint}>Score blends crashes, startup latency, and event quality.</Text>
       </View>
+      <Text style={styles.sectionHint}>
+        Scored releases · {coverage.scored} of {releaseScores.length} · {coverage.sessionShare === null
+          ? 'Session coverage unavailable' : `${formatPercent(coverage.sessionShare)} of tracked sessions`}
+      </Text>
+      {largest && (
+        <Text style={styles.sectionHint}>
+          Largest crash excess · {largest.release.label} on {largest.release.platform} · {largest.excess < 0.1
+            ? 'under 0.1' : largest.excess.toFixed(1)} crashes above baseline
+        </Text>
+      )}
       {crashRates && (
         <View style={styles.releaseStats}>
           <Stat label="Observed in paired sample" value={formatPercent(crashRates.observed)} />
@@ -467,13 +479,12 @@ function CrashBaselineStats({ release }: { release: ReleaseAssessment }) {
   const gap = crashBaselineGap(release);
   if (gap === null) return null;
 
-  const points = Math.round(gap.percentagePoints * 100) / 100;
   const expected = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(gap.expectedCrashes);
   return (
     <View style={styles.releaseStats}>
       <Stat label="Observed crashes" value={formatNumber(gap.observedCrashes)} />
       <Stat label="Expected at baseline" value={expected} />
-      <Stat label="Crash-rate gap" value={`${points > 0 ? '+' : ''}${points.toFixed(2)} pp`} />
+      <Stat label="Crash-rate gap" value={formatCrashGap(gap.percentagePoints)} />
     </View>
   );
 }
@@ -490,6 +501,7 @@ function AnomalyView({
     { key: 'watch', label: 'Hold', items: filterReleaseAnomalies(anomalies, 'watch') },
   ] as const;
   const visible = options.find((option) => option.key === filter)?.items ?? anomalies;
+  const exposure = summarizeTrackedSessions(visible);
 
   return (
     <View style={styles.section}>
@@ -514,6 +526,12 @@ function AnomalyView({
             </Pressable>
           ))}
         </View>
+      )}
+      {visible.length > 0 && (
+        <Text style={styles.sectionHint}>
+          {exposure.total === null ? 'Session exposure unavailable' : `${formatNumber(exposure.total)} sessions in selected alerts`}
+          {exposure.missing > 0 && ` · ${exposure.missing} alerts without session counts`}
+        </Text>
       )}
       {visible.length === 0 && (
         <Text style={styles.sectionHint}>
