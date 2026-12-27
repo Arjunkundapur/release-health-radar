@@ -245,3 +245,31 @@ function crashEvidence(release: Release, lift: number, threshold: number) {
   const evidence = Number(rounded) <= threshold ? `just above ${threshold}x` : `${rounded}x`;
   return `${release.platform} crash rate is ${evidence} baseline`;
 }
+
+export function scoreCoverage(releases: readonly Pick<ReleaseAssessment, 'score' | 'sessions'>[]) {
+  const scored = releases.filter(row => row.score !== null && Number.isFinite(row.score));
+  const tracked = summarizeTrackedSessions(releases).total;
+  const covered = summarizeTrackedSessions(scored).total ?? 0;
+  return { scored: scored.length, sessionShare: tracked === null ? null : covered / tracked };
+}
+
+export function largestCrashExcess<T extends CrashSample>(releases: readonly T[]) {
+  let largest: { release: T; excess: number } | null = null;
+  for (const release of releases) {
+    const gap = crashBaselineGap(release);
+    if (!gap) continue;
+    const excess = gap.observedCrashes - gap.expectedCrashes;
+    if (excess > Number.EPSILON * gap.observedCrashes && excess > (largest?.excess ?? 0)) {
+      largest = { release, excess };
+    }
+  }
+  return largest;
+}
+
+export function formatCrashGap(points: number) {
+  const magnitude = Math.abs(points);
+  if (magnitude < Number.EPSILON * 100) return '0.00 pp';
+  const sign = points > 0 ? '+' : '-';
+  const rounded = magnitude.toFixed(2);
+  return rounded === '0.00' ? `<0.01 pp ${points > 0 ? "above" : "below"}` : `${sign}${rounded} pp`;
+}
