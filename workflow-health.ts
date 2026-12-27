@@ -209,3 +209,55 @@ export function workflowFailureBreakdown(runs: readonly WorkflowRunOutcome[]) {
   }
   return { failures, startup, timeouts };
 }
+
+// Keep a selected value visible when a refresh drops it from the sample.
+export function workflowOptions(values: readonly (string | undefined)[], selected: string | null) {
+  const options = new Set(values.filter((value): value is string => !!value));
+  if (selected !== null) options.add(selected);
+  return [...options].sort();
+}
+
+export function scopeWorkflowName<T extends { name: string }>(runs: readonly T[], name: string | null) {
+  return name === null ? runs : runs.filter(run => run.name === name);
+}
+
+export function firstAttemptOutcomes(runs: readonly (WorkflowRunOutcome & { run_attempt?: number })[]) {
+  return summarizeWorkflowRuns(runs.filter(run => run.run_attempt === 1));
+}
+
+type TimedOutcome = WorkflowRunOutcome & WorkflowTimestamps;
+
+export function feedbackTime(runs: readonly (TimedOutcome & { created_at: string; run_attempt?: number })[]) {
+  const seconds: number[] = [];
+  for (const run of runs) {
+    if (run.run_attempt !== 1 || run.status !== 'completed' || !run.conclusion ||
+        (run.conclusion !== 'success' && !failureConclusions.has(run.conclusion))) continue;
+    const duration = durationSeconds(run.created_at, run.updated_at);
+    if (duration !== null) seconds.push(duration);
+  }
+  return seconds.length ? { count: seconds.length, median: medianDuration(seconds.sort((a,b) => a-b)) } : null;
+}
+
+export function failedRuntime(runs: readonly TimedOutcome[]) {
+  let seconds = 0;
+  let count = 0;
+  for (const run of runs) {
+    if (run.status !== 'completed' || !run.conclusion || !failureConclusions.has(run.conclusion) ||
+        !run.run_started_at) continue;
+    const runtime = durationSeconds(run.run_started_at, run.updated_at);
+    if (runtime === null) continue;
+    seconds += runtime;
+    count++;
+  }
+  return count ? { seconds, count } : null;
+}
+
+export function workflowBacklog(runs: readonly { status: string }[]) {
+  let queued = 0, running = 0, other = 0;
+  for (const { status } of runs) {
+    if (status === 'queued') queued++;
+    else if (status === 'in_progress') running++;
+    else if (status !== 'completed') other++;
+  }
+  return { queued, running, other };
+}

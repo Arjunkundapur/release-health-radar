@@ -41,3 +41,14 @@ For iOS or Android:
 npm run ios
 npm run android
 ```
+
+The CI dashboard scopes metrics and recent rows by branch, trigger and workflow name.
+A selected filter stays visible when a refresh removes its matches. Clear it to
+restore the broader sample. Workflows sharing a name are grouped together.
+
+Unretried success uses only runs still on attempt one, so it cannot recover
+earlier outcomes of rerun workflows. Median feedback time measures creation to
+last update for first-attempt pass/fail results, including queue time. Failed
+runtime sums valid execution windows of failed runs, including reruns, and can
+include overlapping time. It is not a billing metric. The unfinished breakdown
+separates queued, running and other pending states.
