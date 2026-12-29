@@ -90,7 +90,7 @@ export function pipelineExposure(samples: readonly PipelineSample[]) {
 
 export function visibleChecks(rows: ReturnType<typeof pipelineChecks>, attentionOnly: boolean) {
   return prioritizePipelineChecks(rows).filter(row =>
-    !attentionOnly || row.aboveLimit || row.remainingEvents === null);
+    !attentionOnly || row.remainingEvents === null || row.remainingEvents <= 0);
 }
 
 export function rateLabel(row: ReturnType<typeof pipelineChecks>[number]) {
@@ -99,4 +99,12 @@ export function rateLabel(row: ReturnType<typeof pipelineChecks>[number]) {
   if (row.aboveLimit && Number(rounded) === row.limit) return `>${rounded} / 1k`;
   if (row.rate > 0 && Number(rounded) === 0) return '<0.01 / 1k';
   return `${rounded} / 1k`;
+}
+
+export function peerLabel(peer: ReturnType<typeof peerRates>[number], total: number) {
+  const coverage = `${peer.measured} of ${total} peers`;
+  if (peer.rate === null) return `Unavailable · ${coverage}`;
+  const rounded = peer.rate.toFixed(2);
+  const rate = peer.rate > 0 && Number(rounded) === 0 ? '<0.01' : rounded;
+  return `${rate} / 1k · ${coverage}`;
 }

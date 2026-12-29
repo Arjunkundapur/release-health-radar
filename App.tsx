@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import type { DimensionValue } from 'react-native';
 import { createSignalRequest, GitHubSignalResponseError, resolveSignalResponses } from './signal-request';
-import { peerRates, pipelineExposure, visibleChecks, rateLabel, pipelineChecks, pipelineReleaseSummary, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health';
+import { peerLabel, peerRates, pipelineExposure, visibleChecks, rateLabel, pipelineChecks, pipelineReleaseSummary, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health';
 import { assessRelease, scoreCoverage, largestCrashExcess, formatCrashGap, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, hasSessionSample, hasValidRollout, rankReleaseRisk, rolloutRules, summarizeTrackedSessions } from './release-health';
 import type { AnomalyFilter, PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
 import { describeRerunAttempt, formatRelativeTime, formatWorkflowDuration as formatDuration, formatWorkflowSampleDates, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowFailureBreakdown, workflowOptions, scopeWorkflowName, firstAttemptOutcomes, feedbackTime, failedRuntime, workflowBacklog, workflowTiming } from './workflow-health';
@@ -636,9 +636,9 @@ function PipelineView({
       <Pressable accessibilityRole="togglebutton" accessibilityState={{ checked: attentionOnly }}
         onPress={() => setAttentionOnly(!attentionOnly)}
         style={[styles.tabButton, attentionOnly && styles.tabButtonActive]}>
-        <Text style={[styles.tabText, attentionOnly && styles.tabTextActive]}>Over budget or unavailable only</Text>
+        <Text style={[styles.tabText, attentionOnly && styles.tabTextActive]}>At limit, over budget or unavailable</Text>
       </Pressable>
-      {visible.length === 0 && <Text style={styles.sectionHint}>All checks within budget.</Text>}
+      {visible.length === 0 && <Text style={styles.sectionHint}>All checks have room for another event.</Text>}
       {visible.map((row) => (
         <View key={row.label} style={styles.validationRow}>
           <View>
@@ -648,7 +648,7 @@ function PipelineView({
               {' · '}Limit {row.limit} per 1,000 sessions
             </Text>
             {choices.length > 1 && <Text style={styles.validationHint}>
-              Other releases · {peers[validationRows.indexOf(row)].rate?.toFixed(2) ?? 'n/a'} / 1k
+              {peerLabel(peers[validationRows.indexOf(row)], choices.length - 1)}
             </Text>}
           </View>
           <View>

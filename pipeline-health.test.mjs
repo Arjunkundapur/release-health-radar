@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { peerRates, pipelineExposure, visibleChecks, rateLabel, pipelineChecks, pipelineReleaseSummary, prioritizePipelineChecks, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health.ts';
+import { peerLabel, peerRates, pipelineExposure, visibleChecks, rateLabel, pipelineChecks, pipelineReleaseSummary, prioritizePipelineChecks, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health.ts';
 
 test('summarizes measured and unavailable pipeline checks separately', () => {
   const sample = { sessions: 1000, schemaErrors: 4, duplicateEvents: 13, lateEvents: NaN };
@@ -122,7 +122,7 @@ test('breach exposure counts sessions once and separates ambiguous partial relea
 test('attention view includes unavailable checks after breaches and handles all clear', () => {
   const rows = pipelineChecks({...baseSample, schemaErrors: NaN, lateEvents: 27});
   assert.deepEqual(visibleChecks(rows,true), [rows[2],rows[0]]);
-  assert.deepEqual(visibleChecks(pipelineChecks(baseSample),true), []);
+  assert.deepEqual(visibleChecks(pipelineChecks({...baseSample, schemaErrors: 3}),true), []);
   assert.equal(visibleChecks(rows,false).length, 3);
 });
 
@@ -131,4 +131,21 @@ test('rates distinguish tiny positive measurements and narrow budget breaches', 
   assert.equal(rateLabel(rows[0]), '>4.00 / 1k');
   assert.equal(rateLabel(rows[2]), '<0.01 / 1k');
   assert.equal(rateLabel(pipelineChecks(baseSample)[0]), '4.00 / 1k');
+});
+
+test('attention includes exhausted budgets even below the nominal rate', () => {
+  const rows = pipelineChecks({...baseSample, sessions: 1100});
+  assert.ok(rows[0].rate < rows[0].limit);
+  assert.equal(rows[0].aboveLimit, false);
+  assert.deepEqual(visibleChecks(rows, true), [rows[0]]);
+  const tiny = pipelineChecks({...baseSample, sessions: 1, schemaErrors: 0, duplicateEvents: 0});
+  assert.deepEqual(visibleChecks(tiny, true), tiny);
+});
+
+test('peer labels distinguish partial coverage, absent data, zero and small positive rates', () => {
+  const peers = peerRates([{...baseSample, sessions: 2000000, duplicateEvents: NaN},
+    {...baseSample, sessions: 0}]);
+  assert.equal(peerLabel(peers[0], 2), '<0.01 / 1k · 1 of 2 peers');
+  assert.equal(peerLabel(peers[1], 2), 'Unavailable · 0 of 2 peers');
+  assert.equal(peerLabel(peers[2], 2), '0.00 / 1k · 1 of 2 peers');
 });
