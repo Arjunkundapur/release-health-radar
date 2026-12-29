@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { pipelineChecks, pipelineReleaseSummary, prioritizePipelineChecks, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health.ts';
+import { peerRates, pipelineExposure, visibleChecks, rateLabel, pipelineChecks, pipelineReleaseSummary, prioritizePipelineChecks, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health.ts';
 
 test('summarizes measured and unavailable pipeline checks separately', () => {
   const sample = { sessions: 1000, schemaErrors: 4, duplicateEvents: 13, lateEvents: NaN };
@@ -102,4 +102,33 @@ test('release picker distinguishes partial coverage from all checks within budge
   assert.equal(pipelineReleaseSummary({ ...sample, sessions: 0 }), '3 unavailable');
   assert.equal(pipelineReleaseSummary({ ...sample, schemaErrors: 5, lateEvents: NaN }),
     '1 over budget · 1 unavailable');
+});
+
+const baseSample = { sessions: 1000, schemaErrors: 4, duplicateEvents: 10, lateEvents: 0 };
+
+test('peer comparison weights session volume and excludes invalid fields independently', () => {
+  const peers = peerRates([baseSample, {...baseSample, sessions: 3000, schemaErrors: 0, duplicateEvents: NaN}]);
+  assert.deepEqual(peers[0], { measured: 2, rate: 1 });
+  assert.deepEqual(peers[1], { measured: 1, rate: 10 });
+  assert.equal(peerRates([])[0].rate, null);
+});
+
+test('breach exposure counts sessions once and separates ambiguous partial releases', () => {
+  assert.deepEqual(pipelineExposure([baseSample, {...baseSample, sessions: 100, lateEvents: NaN},
+    {...baseSample, schemaErrors: NaN}, {...baseSample, sessions: 0}]),
+    { breached: 100, measured: 1100, unknown: 2 });
+});
+
+test('attention view includes unavailable checks after breaches and handles all clear', () => {
+  const rows = pipelineChecks({...baseSample, schemaErrors: NaN, lateEvents: 27});
+  assert.deepEqual(visibleChecks(rows,true), [rows[2],rows[0]]);
+  assert.deepEqual(visibleChecks(pipelineChecks(baseSample),true), []);
+  assert.equal(visibleChecks(rows,false).length, 3);
+});
+
+test('rates distinguish tiny positive measurements and narrow budget breaches', () => {
+  const rows = pipelineChecks({...baseSample, sessions: 1000000, schemaErrors: 4001, lateEvents: 1});
+  assert.equal(rateLabel(rows[0]), '>4.00 / 1k');
+  assert.equal(rateLabel(rows[2]), '<0.01 / 1k');
+  assert.equal(rateLabel(pipelineChecks(baseSample)[0]), '4.00 / 1k');
 });
