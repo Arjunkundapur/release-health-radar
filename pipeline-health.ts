@@ -57,3 +57,46 @@ export function pipelineReleaseSummary(sample: PipelineSample) {
   if (unavailable) warnings.push(`${unavailable} unavailable`);
   return warnings.join(' · ') || 'All within budget';
 }
+
+export function peerRates(samples: readonly PipelineSample[]) {
+  return checks.map(({ key }) => {
+    let events = 0;
+    let sessions = 0;
+    let measured = 0;
+    for (const sample of samples) {
+      if (!Number.isSafeInteger(sample.sessions) || sample.sessions <= 0 ||
+          !Number.isSafeInteger(sample[key]) || sample[key] < 0) continue;
+      sessions += sample.sessions;
+      events += sample[key];
+      measured++;
+    }
+    return { measured, rate: sessions ? events * 1000 / sessions : null };
+  });
+}
+
+export function pipelineExposure(samples: readonly PipelineSample[]) {
+  let breached = 0, measured = 0, unknown = 0;
+  for (const sample of samples) {
+    const summary = summarizePipelineChecks(pipelineChecks(sample));
+    if (!summary.overBudget && summary.unavailable) {
+      unknown++;
+      continue;
+    }
+    measured += sample.sessions;
+    if (summary.overBudget) breached += sample.sessions;
+  }
+  return { breached, measured, unknown };
+}
+
+export function visibleChecks(rows: ReturnType<typeof pipelineChecks>, attentionOnly: boolean) {
+  return prioritizePipelineChecks(rows).filter(row =>
+    !attentionOnly || row.aboveLimit || row.remainingEvents === null);
+}
+
+export function rateLabel(row: ReturnType<typeof pipelineChecks>[number]) {
+  if (row.rate === null) return 'Unavailable';
+  const rounded = row.rate.toFixed(2);
+  if (row.aboveLimit && Number(rounded) === row.limit) return `>${rounded} / 1k`;
+  if (row.rate > 0 && Number(rounded) === 0) return '<0.01 / 1k';
+  return `${rounded} / 1k`;
+}

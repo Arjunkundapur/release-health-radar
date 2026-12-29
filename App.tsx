@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import type { DimensionValue } from 'react-native';
 import { createSignalRequest, GitHubSignalResponseError, resolveSignalResponses } from './signal-request';
-import { pipelineChecks, pipelineReleaseSummary, prioritizePipelineChecks, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health';
+import { peerRates, pipelineExposure, visibleChecks, rateLabel, pipelineChecks, pipelineReleaseSummary, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health';
 import { assessRelease, scoreCoverage, largestCrashExcess, formatCrashGap, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, hasSessionSample, hasValidRollout, rankReleaseRisk, rolloutRules, summarizeTrackedSessions } from './release-health';
 import type { AnomalyFilter, PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
 import { describeRerunAttempt, formatRelativeTime, formatWorkflowDuration as formatDuration, formatWorkflowSampleDates, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowFailureBreakdown, workflowOptions, scopeWorkflowName, firstAttemptOutcomes, feedbackTime, failedRuntime, workflowBacklog, workflowTiming } from './workflow-health';
@@ -574,7 +574,11 @@ function PipelineView({
   choices: ReleaseAssessment[];
   onSelect: (id: string) => void;
 }) {
+  const [attentionOnly, setAttentionOnly] = useState(false);
   const validationRows = pipelineChecks(selectedRelease);
+  const visible = visibleChecks(validationRows, attentionOnly);
+  const exposure = pipelineExposure(choices);
+  const peers = peerRates(choices.filter(item => item.id !== selectedRelease.id));
   const coverage = summarizePipelineChecks(validationRows);
 
   return (
@@ -625,7 +629,17 @@ function PipelineView({
         <Stat label="Over budget" value={String(coverage.overBudget)} />
         <Stat label="Unavailable" value={String(coverage.unavailable)} />
       </View>
-      {prioritizePipelineChecks(validationRows).map((row) => (
+      <Text style={styles.sectionHint}>
+        {exposure.measured ? `${formatNumber(exposure.breached)} of ${formatNumber(exposure.measured)} classified sessions on releases over budget` : 'No classified sessions'}
+        {exposure.unknown > 0 && ` · ${exposure.unknown} releases unclassified`}
+      </Text>
+      <Pressable accessibilityRole="togglebutton" accessibilityState={{ checked: attentionOnly }}
+        onPress={() => setAttentionOnly(!attentionOnly)}
+        style={[styles.tabButton, attentionOnly && styles.tabButtonActive]}>
+        <Text style={[styles.tabText, attentionOnly && styles.tabTextActive]}>Over budget or unavailable only</Text>
+      </Pressable>
+      {visible.length === 0 && <Text style={styles.sectionHint}>All checks within budget.</Text>}
+      {visible.map((row) => (
         <View key={row.label} style={styles.validationRow}>
           <View>
             <Text style={styles.validationLabel}>{row.label}</Text>
@@ -633,10 +647,13 @@ function PipelineView({
               {row.count === null ? 'Event count unavailable' : `${formatNumber(row.count)} events`}
               {' · '}Limit {row.limit} per 1,000 sessions
             </Text>
+            {choices.length > 1 && <Text style={styles.validationHint}>
+              Other releases · {peers[validationRows.indexOf(row)].rate?.toFixed(2) ?? 'n/a'} / 1k
+            </Text>}
           </View>
           <View>
             <Text style={[styles.validationValue, row.aboveLimit && styles.validationValueHot]}>
-              {row.rate === null ? 'Unavailable' : `${row.rate.toFixed(2)} / 1k`}
+              {rateLabel(row)}
             </Text>
             {row.remainingEvents !== null && (
               <Text style={styles.validationHint}>
