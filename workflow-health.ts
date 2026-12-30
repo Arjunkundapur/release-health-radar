@@ -125,7 +125,8 @@ export function summarizeWorkflowQueueWait(runs: readonly (WorkflowTimestamps & 
   }
   if (durations.length === 0) return null;
   durations.sort((left, right) => left - right);
-  return { count: durations.length, medianSeconds: medianDuration(durations) };
+  return { count: durations.length, medianSeconds: medianDuration(durations),
+    p90Seconds: durations[Math.ceil(durations.length * 0.9) - 1] };
 }
 
 export function oldestQueuedFirstAttempt(runs: readonly {

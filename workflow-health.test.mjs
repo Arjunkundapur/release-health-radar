@@ -63,7 +63,7 @@ test('estimates median queue wait only from valid first attempts in the selected
     { ...first, status: 'queued' },
   ];
   const runs = [first, second, ...excluded, { ...first, head_branch: 'feature' }];
-  assert.deepEqual(summarizeWorkflowQueueWait(scopeWorkflowRuns(runs, 'main')), { count: 2, medianSeconds: 480 });
+  assert.deepEqual(summarizeWorkflowQueueWait(scopeWorkflowRuns(runs, 'main')), { count: 2, medianSeconds: 480, p90Seconds: 720 });
   assert.equal(summarizeWorkflowQueueWait(excluded), null);
 });
 
