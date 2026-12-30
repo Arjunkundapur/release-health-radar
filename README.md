@@ -42,6 +42,22 @@ npm run ios
 npm run android
 ```
 
+## Verify changes
+
+Use Node.js 24. The tests import TypeScript directly and need its built-in type stripping.
+
+```bash
+npm ci
+npm run typecheck
+npm test
+npm run build:web
+```
+
+GitHub Actions runs the same four commands on pull requests and updates to `main`.
+The web build catches bundling errors that the type check and unit tests miss.
+
+## CI metrics
+
 The CI dashboard scopes metrics and recent rows by branch, trigger and workflow name.
 A selected filter stays visible when a refresh removes its matches. Clear it to
 restore the broader sample. Workflows sharing a name are grouped together.
