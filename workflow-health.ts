@@ -262,3 +262,13 @@ export function workflowBacklog(runs: readonly { status: string }[]) {
   }
   return { queued, running, other };
 }
+
+export function queueTimingCoverage(runs: readonly (WorkflowTimestamps & { run_attempt?: number; created_at: string })[]) {
+  let timed = 0, missing = 0;
+  for (const run of runs) {
+    if (run.run_attempt !== 1 || !['completed', 'in_progress'].includes(run.status)) continue;
+    if (run.run_started_at && durationSeconds(run.created_at, run.run_started_at) !== null) timed++;
+    else missing++;
+  }
+  return { timed, missing };
+}

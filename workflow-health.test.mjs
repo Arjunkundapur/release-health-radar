@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { describeRerunAttempt, formatRelativeTime, formatWorkflowDuration, formatWorkflowSampleDates, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowFailureBreakdown, workflowOptions, scopeWorkflowName, firstAttemptOutcomes, feedbackTime, failedRuntime, workflowBacklog, workflowTiming } from './workflow-health.ts';
+import { queueTimingCoverage, describeRerunAttempt, formatRelativeTime, formatWorkflowDuration, formatWorkflowSampleDates, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowFailureBreakdown, workflowOptions, scopeWorkflowName, firstAttemptOutcomes, feedbackTime, failedRuntime, workflowBacklog, workflowTiming } from './workflow-health.ts';
 
 test('shows elapsed runtime without rounding up at unit boundaries', () => {
   assert.equal(formatWorkflowDuration(0), '0s');
@@ -247,4 +247,10 @@ test('failed runtime sums only valid execution windows and distinguishes zero fr
 test('backlog separates queued runs from active and other unfinished states', () => {
   const runs = ['completed','queued','waiting','requested','in_progress'].map(status => ({status,conclusion:null}));
   assert.deepEqual(workflowBacklog(runs), {queued:1,running:1,other:2});
+});
+
+test('reports missing first-attempt queue timing coverage without counting reruns', () => {
+  assert.deepEqual(queueTimingCoverage([green, {...green, run_started_at: null},
+    {...green, run_attempt: 2}, {...green, status: 'queued'},
+    {...green, created_at: 'invalid'}]), { timed: 1, missing: 2 });
 });
