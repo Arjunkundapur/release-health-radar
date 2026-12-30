@@ -835,7 +835,7 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
         <MetricBlock
           label="Median CI queue wait"
           value={queueWait ? formatDuration(queueWait.medianSeconds) : 'n/a'}
-          detail={queueWait ? `First attempts · ${queueWait.count} timed runs` : 'No usable first-attempt start times'}
+          detail={queueWait ? `P90 ${formatDuration(queueWait.p90Seconds)} · ${queueWait.count} timed first attempts` : 'No usable first-attempt start times'}
         />
         <MetricBlock
           label="Oldest queued CI run"
