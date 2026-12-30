@@ -16,7 +16,7 @@ import { createSignalRequest, GitHubSignalResponseError, resolveSignalResponses 
 import { peerLabel, peerRates, pipelineExposure, visibleChecks, rateLabel, pipelineChecks, pipelineReleaseSummary, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health';
 import { assessRelease, scoreCoverage, largestCrashExcess, formatCrashGap, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, hasSessionSample, hasValidRollout, rankReleaseRisk, rolloutRules, summarizeTrackedSessions } from './release-health';
 import type { AnomalyFilter, PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
-import { queueTimingCoverage, describeRerunAttempt, formatRelativeTime, formatWorkflowDuration as formatDuration, formatWorkflowSampleDates, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowFailureBreakdown, workflowOptions, scopeWorkflowName, firstAttemptOutcomes, feedbackTime, failedRuntime, workflowBacklog, workflowTiming } from './workflow-health';
+import { workflowFailureHotspots, queueTimingCoverage, describeRerunAttempt, formatRelativeTime, formatWorkflowDuration as formatDuration, formatWorkflowSampleDates, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowFailureBreakdown, workflowOptions, scopeWorkflowName, firstAttemptOutcomes, feedbackTime, failedRuntime, workflowBacklog, workflowTiming } from './workflow-health';
 
 type PlatformFilter = 'All' | PlatformName;
 type TabKey = 'health' | 'anomalies' | 'pipeline' | 'oss';
@@ -718,6 +718,7 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
   const sampleDates = formatWorkflowSampleDates(scopedRuns);
   const { passed, failed, unfinished, cancelled, excluded, successRate } = summarizeWorkflowRuns(scopedRuns);
   const breakdown = workflowFailureBreakdown(scopedRuns);
+  const hotspots = workflow === null && names.length > 1 ? workflowFailureHotspots(scopedRuns) : [];
   const runtimes = summarizeWorkflowRuntimes(scopedRuns);
   const queueCoverage = queueTimingCoverage(scopedRuns);
   const queueWait = summarizeWorkflowQueueWait(scopedRuns);
@@ -854,6 +855,31 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
         <Text style={styles.sectionHint}>
           Failed runs · {breakdown.failures} failures · {breakdown.startup} startup failures · {breakdown.timeouts} timeouts
         </Text>
+      )}
+
+      {hotspots.length > 0 && (
+        <>
+          <View style={styles.commitHeader}>
+            <Text style={styles.sectionTitle}>Failure hotspots</Text>
+            <Text style={styles.sectionHint}>Workflows with the most failed runs. Select one to filter the dashboard.</Text>
+          </View>
+          {hotspots.map((hotspot) => (
+            <Pressable
+              key={hotspot.name}
+              accessibilityRole="button"
+              accessibilityLabel={`Filter to ${hotspot.name}, ${hotspot.failed} of ${hotspot.decided} runs failed`}
+              onPress={() => setWorkflow(hotspot.name)}
+              style={styles.ossRow}
+            >
+              <View style={styles.ossRowCopy}>
+                <Text numberOfLines={1} style={styles.ossRowTitle}>{hotspot.name}</Text>
+                <Text style={styles.ossRowMeta}>
+                  {hotspot.failed} of {hotspot.decided} pass/fail runs failed
+                </Text>
+              </View>
+            </Pressable>
+          ))}
+        </>
       )}
 
       {state.error && (

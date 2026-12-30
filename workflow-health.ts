@@ -272,3 +272,15 @@ export function queueTimingCoverage(runs: readonly (WorkflowTimestamps & { run_a
   }
   return { timed, missing };
 }
+
+export function workflowFailureHotspots<T extends WorkflowRunOutcome & { name: string }>(runs: readonly T[]) {
+  return workflowOptions(runs.map(({ name }) => name), null)
+    .map((name) => {
+      const { passed, failed } = summarizeWorkflowRuns(scopeWorkflowName(runs, name));
+      return { name, failed, decided: passed + failed };
+    })
+    .filter(({ failed }) => failed > 0)
+    // With equal failures, fewer decided runs means a higher failure rate.
+    .sort((left, right) => right.failed - left.failed || left.decided - right.decided)
+    .slice(0, 3);
+}
