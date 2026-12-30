@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { queueTimingCoverage, describeRerunAttempt, formatRelativeTime, formatWorkflowDuration, formatWorkflowSampleDates, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowFailureBreakdown, workflowOptions, scopeWorkflowName, firstAttemptOutcomes, feedbackTime, failedRuntime, workflowBacklog, workflowTiming } from './workflow-health.ts';
+import { workflowFailureHotspots, queueTimingCoverage, describeRerunAttempt, formatRelativeTime, formatWorkflowDuration, formatWorkflowSampleDates, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowFailureBreakdown, workflowOptions, scopeWorkflowName, firstAttemptOutcomes, feedbackTime, failedRuntime, workflowBacklog, workflowTiming } from './workflow-health.ts';
 
 test('shows elapsed runtime without rounding up at unit boundaries', () => {
   assert.equal(formatWorkflowDuration(0), '0s');
@@ -253,4 +253,20 @@ test('reports missing first-attempt queue timing coverage without counting rerun
   assert.deepEqual(queueTimingCoverage([green, {...green, run_started_at: null},
     {...green, run_attempt: 2}, {...green, status: 'queued'},
     {...green, created_at: 'invalid'}]), { timed: 1, missing: 2 });
+});
+
+test('ranks the three workflows with most failures, then the highest failure rate', () => {
+  const runs = (name, ...conclusions) => conclusions.map((conclusion) => ({ name, status: 'completed', conclusion }));
+  assert.deepEqual(workflowFailureHotspots([
+    ...runs('Lint', 'success', 'success', 'failure'),
+    ...runs('iOS', 'success', 'timed_out', 'startup_failure'),
+    ...runs('Android', 'failure', 'failure', 'cancelled'),
+    ...runs('Audit', 'failure'),
+    ...runs('Docs', 'success'),
+    { name: 'Docs', status: 'in_progress', conclusion: null },
+  ]), [
+    { name: 'Android', failed: 2, decided: 2 },
+    { name: 'iOS', failed: 2, decided: 3 },
+    { name: 'Audit', failed: 1, decided: 1 },
+  ]);
 });
