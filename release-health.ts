@@ -77,6 +77,20 @@ export function crashBaselineGap(release: CrashSample) {
   };
 }
 
+// Wilson score interval: stays within 0-1 and holds up for small samples and zero crashes.
+export function crashRateRange({ sessions, crashes, baselineCrashRate }: CrashSample) {
+  if (!hasSessionSample(sessions) || !hasCrashCount(crashes) || crashes > sessions) return null;
+
+  const z = 1.96;
+  const rate = crashes / sessions;
+  const scale = 1 + z ** 2 / sessions;
+  const center = (rate + z ** 2 / (2 * sessions)) / scale;
+  const margin = (z / scale) * Math.sqrt((rate * (1 - rate)) / sessions + z ** 2 / (4 * sessions ** 2));
+  const low = crashes === 0 ? 0 : center - margin;
+  const high = crashes === sessions ? 1 : center + margin;
+  return { low, high, includesBaseline: baselineCrashRate >= low && baselineCrashRate <= high };
+}
+
 export function crashRateOverview(releases: readonly CrashSample[]) {
   let sessions = 0;
   let pairedReleases = 0;

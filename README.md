@@ -56,6 +56,12 @@ npm run build:web
 GitHub Actions runs the same four commands on pull requests and updates to `main`.
 The web build catches bundling errors that the type check and unit tests miss.
 
+## Crash-rate range
+
+Each release shows a 95% Wilson range for its crash rate. If the range includes
+the baseline, the sample is too small to separate the gap from chance. The range
+is context only. Rollout rules still use the observed rate.
+
 ## CI metrics
 
 Each refresh samples the latest 100 workflow runs, the most GitHub returns in one

@@ -14,7 +14,7 @@ import {
 import type { DimensionValue } from 'react-native';
 import { createSignalRequest, GitHubSignalResponseError, resolveSignalResponses } from './signal-request';
 import { peerLabel, peerRates, pipelineExposure, visibleChecks, rateLabel, pipelineChecks, pipelineReleaseSummary, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health';
-import { assessRelease, scoreCoverage, largestCrashExcess, formatCrashGap, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, hasSessionSample, hasValidRollout, rankReleaseRisk, rolloutRules, summarizeTrackedSessions } from './release-health';
+import { assessRelease, scoreCoverage, largestCrashExcess, formatCrashGap, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, crashRateRange, filterReleaseAnomalies, hasSessionSample, hasValidRollout, rankReleaseRisk, rolloutRules, summarizeTrackedSessions } from './release-health';
 import type { AnomalyFilter, PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
 import { workflowFailureHotspots, queueTimingCoverage, describeRerunAttempt, formatRelativeTime, formatWorkflowDuration as formatDuration, formatWorkflowSampleDates, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowFailureBreakdown, workflowOptions, scopeWorkflowName, firstAttemptOutcomes, feedbackTime, failedRuntime, workflowBacklog, workflowTiming } from './workflow-health';
 
@@ -478,14 +478,23 @@ function HealthView({
 function CrashBaselineStats({ release }: { release: ReleaseAssessment }) {
   const gap = crashBaselineGap(release);
   if (gap === null) return null;
+  const range = crashRateRange(release);
 
   const expected = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(gap.expectedCrashes);
   return (
-    <View style={styles.releaseStats}>
-      <Stat label="Observed crashes" value={formatNumber(gap.observedCrashes)} />
-      <Stat label="Expected at baseline" value={expected} />
-      <Stat label="Crash-rate gap" value={formatCrashGap(gap.percentagePoints)} />
-    </View>
+    <>
+      <View style={styles.releaseStats}>
+        <Stat label="Observed crashes" value={formatNumber(gap.observedCrashes)} />
+        <Stat label="Expected at baseline" value={expected} />
+        <Stat label="Crash-rate gap" value={formatCrashGap(gap.percentagePoints)} />
+      </View>
+      {range && (
+        <Text style={styles.sectionHint}>
+          95% crash-rate range · {formatPercent(range.low)} to {formatPercent(range.high)} · {range.includesBaseline
+            ? 'includes the baseline, so the gap may be noise' : 'excludes the baseline'}
+        </Text>
+      )}
+    </>
   );
 }
 
