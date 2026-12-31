@@ -152,7 +152,7 @@ function useExpoOssData(refreshKey: number, enabled: boolean): ExpoOssState {
       try {
         const [repositoryResponse, workflowsResponse, commitsResponse] = await resolveSignalResponses([
           fetch(GITHUB_API_ROOT, request.options),
-          fetch(`${GITHUB_API_ROOT}/actions/runs?per_page=30`, {
+          fetch(`${GITHUB_API_ROOT}/actions/runs?per_page=100&exclude_pull_requests=true`, {
             ...request.options,
           }),
           fetch(`${GITHUB_API_ROOT}/commits?per_page=8`, {

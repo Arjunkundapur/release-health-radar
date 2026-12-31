@@ -58,6 +58,10 @@ The web build catches bundling errors that the type check and unit tests miss.
 
 ## CI metrics
 
+Each refresh samples the latest 100 workflow runs, the most GitHub returns in one
+request. Most `expo/expo` runs are skipped or await approval, so a busy hour can
+still leave few pass/fail results. Check the counts next to each rate.
+
 The CI dashboard scopes metrics and recent rows by branch, trigger and workflow name.
 A selected filter stays visible when a refresh removes its matches. Clear it to
 restore the broader sample. Workflows sharing a name are grouped together.
