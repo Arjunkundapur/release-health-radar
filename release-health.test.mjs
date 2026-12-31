@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assessRelease, scoreCoverage, largestCrashExcess, formatCrashGap, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, filterReleaseAnomalies, rankReleaseRisk, summarizeTrackedSessions } from './release-health.ts';
+import { assessRelease, scoreCoverage, largestCrashExcess, formatCrashGap, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, crashRateRange, filterReleaseAnomalies, rankReleaseRisk, summarizeTrackedSessions } from './release-health.ts';
 
 test('shows measured exposure without allowing invalid counts to poison the total', () => {
   const samples = [100, NaN, 250, 5.5, -4, 0].map(sessions => ({ sessions }));
@@ -246,6 +246,22 @@ test('keeps measured crash-watch evidence when startup telemetry is missing', ()
   assert.match(degraded.recommendation, /1\.35x baseline/);
   const stable = assessRelease({ ...release, p95StartupMs: NaN, crashes: 100 });
   assert.doesNotMatch(stable.recommendation, /crash rate/);
+});
+
+test('crash rate range shows when a small sample cannot rule out the baseline', () => {
+  const small = crashRateRange({ sessions: 100, crashes: 1, baselineCrashRate: 0.004 });
+  assert.ok(Math.abs(small.low - 0.00177) < 1e-5 && Math.abs(small.high - 0.05449) < 1e-5);
+  assert.equal(small.includesBaseline, true);
+  assert.equal(crashRateRange({ sessions: 10_000, crashes: 100, baselineCrashRate: 0.004 }).includesBaseline, false);
+});
+
+test('crash rate range covers zero and total crashes and rejects impossible samples', () => {
+  const none = crashRateRange({ sessions: 50, crashes: 0, baselineCrashRate: 0 });
+  assert.equal(none.low, 0);
+  assert.ok(none.high > 0.07 && none.includesBaseline);
+  assert.equal(crashRateRange({ sessions: 5, crashes: 5, baselineCrashRate: 1 }).high, 1);
+  assert.equal(crashRateRange({ sessions: 5, crashes: 6, baselineCrashRate: 0.1 }), null);
+  assert.equal(crashRateRange({ sessions: 0, crashes: 0, baselineCrashRate: 0.1 }), null);
 });
 
 test('score coverage weights sessions and counts zero scores as measured', () => {
