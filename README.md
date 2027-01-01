@@ -80,5 +80,8 @@ runtime sums valid execution windows of failed runs, including reruns, and can
 include overlapping time. It is not a billing metric. The unfinished breakdown
 separates queued, running and other pending states.
 
+There is no queue wait metric. GitHub sets a first attempt's start time to its
+creation time, so workflow runs cannot show the wait. First-attempt runtimes include it.
+
 Failure hotspots list the three workflows with the most failed runs. Counts use
 only runs that passed or failed, so cancelled and skipped runs are left out.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { workflowFailureHotspots, queueTimingCoverage, describeRerunAttempt, formatRelativeTime, formatWorkflowDuration, formatWorkflowSampleDates, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowFailureBreakdown, workflowOptions, scopeWorkflowFile, firstAttemptOutcomes, feedbackTime, failedRuntime, workflowBacklog, workflowTiming } from './workflow-health.ts';
+import { workflowFailureHotspots, describeRerunAttempt, formatRelativeTime, formatWorkflowDuration, formatWorkflowSampleDates, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowFailureBreakdown, workflowOptions, scopeWorkflowFile, firstAttemptOutcomes, feedbackTime, failedRuntime, workflowBacklog, workflowTiming } from './workflow-health.ts';
 
 test('shows elapsed runtime without rounding up at unit boundaries', () => {
   assert.equal(formatWorkflowDuration(0), '0s');
@@ -51,22 +51,6 @@ const timingSample = {
 };
 const fetchedAt = '2026-12-05T08:17:00Z';
 
-test('estimates median queue wait only from valid first attempts in the selected branch', () => {
-  const first = { ...timingSample, run_attempt: 1, head_branch: 'main' };
-  const second = { ...first, status: 'in_progress', created_at: '2026-12-05T08:08:00Z' };
-  const excluded = [
-    { ...first, run_attempt: 2 },
-    { ...first, run_attempt: undefined },
-    { ...first, run_started_at: null },
-    { ...first, created_at: 'invalid' },
-    { ...first, created_at: fetchedAt },
-    { ...first, status: 'queued' },
-  ];
-  const runs = [first, second, ...excluded, { ...first, head_branch: 'feature' }];
-  assert.deepEqual(summarizeWorkflowQueueWait(scopeWorkflowRuns(runs, 'main')), { count: 2, medianSeconds: 480, p90Seconds: 720 });
-  assert.equal(summarizeWorkflowQueueWait(excluded), null);
-});
-
 const runtimeSample = (seconds, conclusion = 'success') => ({
   ...timingSample,
   conclusion,
@@ -78,7 +62,7 @@ test('summarizes completed pass/fail timings with an even-sample median and near
   assert.deepEqual(summarizeWorkflowRuntimes(sample), { count: 4, eligible: 4, medianSeconds: 105, p90Seconds: 600 });
 });
 
-test('leaves queue time, cancellations, in-progress runs, and invalid timings out of the sample', () => {
+test('leaves cancellations, in-progress runs, and invalid timings out of the sample', () => {
   const valid = runtimeSample(120);
   const excluded = [
     runtimeSample(10, 'cancelled'),
@@ -247,12 +231,6 @@ test('failed runtime sums only valid execution windows and distinguishes zero fr
 test('backlog separates queued runs from active and other unfinished states', () => {
   const runs = ['completed','queued','waiting','requested','in_progress'].map(status => ({status,conclusion:null}));
   assert.deepEqual(workflowBacklog(runs), {queued:1,running:1,other:2});
-});
-
-test('reports missing first-attempt queue timing coverage without counting reruns', () => {
-  assert.deepEqual(queueTimingCoverage([green, {...green, run_started_at: null},
-    {...green, run_attempt: 2}, {...green, status: 'queued'},
-    {...green, created_at: 'invalid'}]), { timed: 1, missing: 2 });
 });
 
 test('ranks the three workflows with most failures, then the highest failure rate', () => {

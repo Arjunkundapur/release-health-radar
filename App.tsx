@@ -16,7 +16,7 @@ import { createSignalRequest, GitHubSignalResponseError, resolveSignalResponses 
 import { peerLabel, peerRates, pipelineExposure, visibleChecks, rateLabel, pipelineChecks, pipelineReleaseSummary, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health';
 import { assessRelease, scoreCoverage, largestCrashExcess, formatCrashGap, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, crashRateRange, filterReleaseAnomalies, hasSessionSample, hasValidRollout, rankReleaseRisk, rolloutRules, summarizeTrackedSessions } from './release-health';
 import type { AnomalyFilter, PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
-import { workflowFailureHotspots, queueTimingCoverage, describeRerunAttempt, formatRelativeTime, formatWorkflowDuration as formatDuration, formatWorkflowSampleDates, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowFailureBreakdown, workflowOptions, scopeWorkflowFile, workflowFile, firstAttemptOutcomes, feedbackTime, failedRuntime, workflowBacklog, workflowTiming } from './workflow-health';
+import { workflowFailureHotspots, describeRerunAttempt, formatRelativeTime, formatWorkflowDuration as formatDuration, formatWorkflowSampleDates, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowFailureBreakdown, workflowOptions, scopeWorkflowFile, workflowFile, firstAttemptOutcomes, feedbackTime, failedRuntime, workflowBacklog, workflowTiming } from './workflow-health';
 
 type PlatformFilter = 'All' | PlatformName;
 type TabKey = 'health' | 'anomalies' | 'pipeline' | 'oss';
@@ -730,8 +730,6 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
   const breakdown = workflowFailureBreakdown(scopedRuns);
   const hotspots = workflow === null && files.length > 1 ? workflowFailureHotspots(scopedRuns) : [];
   const runtimes = summarizeWorkflowRuntimes(scopedRuns);
-  const queueCoverage = queueTimingCoverage(scopedRuns);
-  const queueWait = summarizeWorkflowQueueWait(scopedRuns);
   const oldestQueued = oldestQueuedFirstAttempt(scopedRuns, fetchedAt);
   const reruns = summarizeWorkflowReruns(scopedRuns);
   const visibleRuns = selectRecentWorkflowRuns(scopedRuns, failuresOnly);
@@ -843,11 +841,6 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
           detail={runtimes
             ? `90th percentile ${formatDuration(runtimes.p90Seconds)} · ${runtimes.count} of ${runtimes.eligible} pass/fail runs timed`
             : 'No usable completed run timings'}
-        />
-        <MetricBlock
-          label="Median CI queue wait"
-          value={queueWait ? formatDuration(queueWait.medianSeconds) : 'n/a'}
-          detail={queueWait ? `P90 ${formatDuration(queueWait.p90Seconds)} · ${queueWait.count} timed first attempts · ${queueCoverage.missing} missing timings` : 'No usable first-attempt start times'}
         />
         <MetricBlock
           label="Oldest queued CI run"
