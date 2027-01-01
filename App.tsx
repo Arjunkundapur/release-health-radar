@@ -748,57 +748,23 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
       </Pressable>
 
       {branchOptions.length > 0 && (
-        <ScrollView horizontal contentContainerStyle={[styles.heroGrid, { flexWrap: 'nowrap' }]}>
-          {[null, ...branchOptions].map((option) => (
-            <Pressable
-              key={option === null ? 'scope:all' : `branch:${option}`}
-              accessibilityRole="button"
-              accessibilityState={{ selected: branch === option }}
-              onPress={() => { setBranch(option); setTrigger(null); setWorkflow(null); }}
-              style={[styles.tabButton, branch === option && styles.tabButtonActive]}
-            >
-              <Text style={[styles.tabText, branch === option && styles.tabTextActive]}>
-                {option ?? 'All CI branches'}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
+        <FilterRow
+          allLabel="All CI branches"
+          options={branchOptions}
+          selected={branch}
+          onSelect={(option) => { setBranch(option); setTrigger(null); setWorkflow(null); }}
+        />
       )}
-
       {(triggers.length > 1 || trigger !== null) && (
-        <ScrollView horizontal contentContainerStyle={[styles.heroGrid, { flexWrap: 'nowrap' }]}>
-          {[null, ...triggers].map((option) => (
-            <Pressable
-              key={option === null ? 'all-triggers' : option}
-              accessibilityRole="button"
-              accessibilityState={{ selected: trigger === option }}
-              onPress={() => { setTrigger(option); setWorkflow(null); }}
-              style={[styles.tabButton, trigger === option && styles.tabButtonActive]}
-            >
-              <Text style={[styles.tabText, trigger === option && styles.tabTextActive]}>
-                {option?.replace(/_/g, ' ') ?? 'All CI triggers'}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
+        <FilterRow
+          allLabel="All CI triggers"
+          options={triggers}
+          selected={trigger}
+          onSelect={(option) => { setTrigger(option); setWorkflow(null); }}
+        />
       )}
-
       {(files.length > 1 || workflow !== null) && (
-        <ScrollView horizontal contentContainerStyle={[styles.heroGrid, { flexWrap: 'nowrap' }]}>
-          {[null, ...files].map((option) => (
-            <Pressable
-              key={option === null ? 'all-workflows' : `file:${option}`}
-              accessibilityRole="button"
-              accessibilityState={{ selected: workflow === option }}
-              onPress={() => setWorkflow(option)}
-              style={[styles.tabButton, workflow === option && styles.tabButtonActive]}
-            >
-              <Text style={[styles.tabText, workflow === option && styles.tabTextActive]}>
-                {option ?? 'All workflows'}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
+        <FilterRow allLabel="All workflows" options={files} selected={workflow} onSelect={setWorkflow} />
       )}
 
       <Text style={styles.sectionHint}>
@@ -981,6 +947,34 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
   );
 }
 
+function FilterRow({
+  allLabel,
+  options,
+  selected,
+  onSelect,
+}: {
+  allLabel: string;
+  options: string[];
+  selected: string | null;
+  onSelect: (option: string | null) => void;
+}) {
+  return (
+    <ScrollView horizontal contentContainerStyle={styles.filterRow}>
+      {[null, ...options].map((option) => (
+        <Pressable
+          key={option === null ? 'all' : `option:${option}`}
+          accessibilityRole="button"
+          accessibilityState={{ selected: selected === option }}
+          onPress={() => onSelect(option)}
+          style={[styles.tabButton, styles.filterChip, selected === option && styles.tabButtonActive]}
+        >
+          <Text style={[styles.tabText, selected === option && styles.tabTextActive]}>{option ?? allLabel}</Text>
+        </Pressable>
+      ))}
+    </ScrollView>
+  );
+}
+
 function Bar({
   label,
   value,
@@ -1133,6 +1127,17 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 42,
     justifyContent: 'center',
+  },
+  filterRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 20,
+  },
+  filterChip: {
+    flexBasis: 'auto',
+    flexGrow: 0,
+    flexShrink: 0,
+    paddingHorizontal: 12,
   },
   tabButtonActive: {
     backgroundColor: '#ffffff',
