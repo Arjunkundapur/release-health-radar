@@ -218,8 +218,13 @@ export function workflowOptions(values: readonly (string | undefined)[], selecte
   return [...options].sort();
 }
 
-export function scopeWorkflowName<T extends { name: string }>(runs: readonly T[], name: string | null) {
-  return name === null ? runs : runs.filter(run => run.name === name);
+// Run names can change on every run (run-name: in the workflow), so identify workflows by file.
+export function workflowFile({ path }: { path: string }) {
+  return path.split('@')[0].split('/').slice(-1)[0];
+}
+
+export function scopeWorkflowFile<T extends { path: string }>(runs: readonly T[], file: string | null) {
+  return file === null ? runs : runs.filter(run => workflowFile(run) === file);
 }
 
 export function firstAttemptOutcomes(runs: readonly (WorkflowRunOutcome & { run_attempt?: number })[]) {
@@ -273,11 +278,11 @@ export function queueTimingCoverage(runs: readonly (WorkflowTimestamps & { run_a
   return { timed, missing };
 }
 
-export function workflowFailureHotspots<T extends WorkflowRunOutcome & { name: string }>(runs: readonly T[]) {
-  return workflowOptions(runs.map(({ name }) => name), null)
-    .map((name) => {
-      const { passed, failed } = summarizeWorkflowRuns(scopeWorkflowName(runs, name));
-      return { name, failed, decided: passed + failed };
+export function workflowFailureHotspots<T extends WorkflowRunOutcome & { path: string }>(runs: readonly T[]) {
+  return workflowOptions(runs.map(workflowFile), null)
+    .map((file) => {
+      const { passed, failed } = summarizeWorkflowRuns(scopeWorkflowFile(runs, file));
+      return { file, failed, decided: passed + failed };
     })
     .filter(({ failed }) => failed > 0)
     // With equal failures, fewer decided runs means a higher failure rate.

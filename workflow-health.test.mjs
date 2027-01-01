@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { workflowFailureHotspots, queueTimingCoverage, describeRerunAttempt, formatRelativeTime, formatWorkflowDuration, formatWorkflowSampleDates, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowFailureBreakdown, workflowOptions, scopeWorkflowName, firstAttemptOutcomes, feedbackTime, failedRuntime, workflowBacklog, workflowTiming } from './workflow-health.ts';
+import { workflowFailureHotspots, queueTimingCoverage, describeRerunAttempt, formatRelativeTime, formatWorkflowDuration, formatWorkflowSampleDates, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowFailureBreakdown, workflowOptions, scopeWorkflowFile, firstAttemptOutcomes, feedbackTime, failedRuntime, workflowBacklog, workflowTiming } from './workflow-health.ts';
 
 test('shows elapsed runtime without rounding up at unit boundaries', () => {
   assert.equal(formatWorkflowDuration(0), '0s');
@@ -215,10 +215,10 @@ test('retains a selected trigger after refresh even when the new sample has no m
 });
 
 test('workflow selection scopes metrics within a trigger without prefix matches', () => {
-  const runs = [{name:'Build',event:'push'}, {name:'Build iOS',event:'push'}, {name:'Build',event:'schedule'}];
-  assert.deepEqual(scopeWorkflowName(scopeWorkflowTrigger(runs, 'push'), 'Build'), [runs[0]]);
-  assert.equal(scopeWorkflowName(runs, null), runs);
-  assert.deepEqual(scopeWorkflowName(runs, 'deleted'), []);
+  const runs = [{path:'Build',event:'push'}, {path:'Build iOS',event:'push'}, {path:'Build',event:'schedule'}];
+  assert.deepEqual(scopeWorkflowFile(scopeWorkflowTrigger(runs, 'push'), 'Build'), [runs[0]]);
+  assert.equal(scopeWorkflowFile(runs, null), runs);
+  assert.deepEqual(scopeWorkflowFile(runs, 'deleted'), []);
 });
 
 const green = {status:'completed', conclusion:'success', run_attempt:1,
@@ -256,17 +256,26 @@ test('reports missing first-attempt queue timing coverage without counting rerun
 });
 
 test('ranks the three workflows with most failures, then the highest failure rate', () => {
-  const runs = (name, ...conclusions) => conclusions.map((conclusion) => ({ name, status: 'completed', conclusion }));
+  const runs = (file, ...conclusions) => conclusions.map((conclusion) => ({ path: `.github/workflows/${file}`, status: 'completed', conclusion }));
   assert.deepEqual(workflowFailureHotspots([
     ...runs('Lint', 'success', 'success', 'failure'),
     ...runs('iOS', 'success', 'timed_out', 'startup_failure'),
     ...runs('Android', 'failure', 'failure', 'cancelled'),
     ...runs('Audit', 'failure'),
     ...runs('Docs', 'success'),
-    { name: 'Docs', status: 'in_progress', conclusion: null },
+    { path: '.github/workflows/Docs', status: 'in_progress', conclusion: null },
   ]), [
-    { name: 'Android', failed: 2, decided: 2 },
-    { name: 'iOS', failed: 2, decided: 3 },
-    { name: 'Audit', failed: 1, decided: 1 },
+    { file: 'Android', failed: 2, decided: 2 },
+    { file: 'iOS', failed: 2, decided: 3 },
+    { file: 'Audit', failed: 1, decided: 1 },
   ]);
+});
+
+test('groups runs by workflow file when each run sets its own name', () => {
+  const runs = [
+    { name: 'verify #1', path: '.github/workflows/verify.yml', status: 'completed', conclusion: 'failure' },
+    { name: 'verify #2', path: '.github/workflows/verify.yml@refs/heads/main', status: 'completed', conclusion: 'success' },
+  ];
+  assert.deepEqual(workflowFailureHotspots(runs), [{ file: 'verify.yml', failed: 1, decided: 2 }]);
+  assert.deepEqual(scopeWorkflowFile(runs, 'verify.yml'), runs);
 });

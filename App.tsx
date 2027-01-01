@@ -16,7 +16,7 @@ import { createSignalRequest, GitHubSignalResponseError, resolveSignalResponses 
 import { peerLabel, peerRates, pipelineExposure, visibleChecks, rateLabel, pipelineChecks, pipelineReleaseSummary, selectPipelineRelease, summarizePipelineChecks } from './pipeline-health';
 import { assessRelease, scoreCoverage, largestCrashExcess, formatCrashGap, crashBarScale, crashBarWidth, crashBaselineGap, crashRateOverview, crashRateRange, filterReleaseAnomalies, hasSessionSample, hasValidRollout, rankReleaseRisk, rolloutRules, summarizeTrackedSessions } from './release-health';
 import type { AnomalyFilter, PlatformName, Release, ReleaseAssessment, ReleaseStatus } from './release-health';
-import { workflowFailureHotspots, queueTimingCoverage, describeRerunAttempt, formatRelativeTime, formatWorkflowDuration as formatDuration, formatWorkflowSampleDates, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowFailureBreakdown, workflowOptions, scopeWorkflowName, firstAttemptOutcomes, feedbackTime, failedRuntime, workflowBacklog, workflowTiming } from './workflow-health';
+import { workflowFailureHotspots, queueTimingCoverage, describeRerunAttempt, formatRelativeTime, formatWorkflowDuration as formatDuration, formatWorkflowSampleDates, oldestQueuedFirstAttempt, scopeWorkflowRuns, scopeWorkflowTrigger, selectRecentWorkflowRuns, summarizeWorkflowQueueWait, summarizeWorkflowReruns, summarizeWorkflowRuns, summarizeWorkflowRuntimes, workflowFailureBreakdown, workflowOptions, scopeWorkflowFile, workflowFile, firstAttemptOutcomes, feedbackTime, failedRuntime, workflowBacklog, workflowTiming } from './workflow-health';
 
 type PlatformFilter = 'All' | PlatformName;
 type TabKey = 'health' | 'anomalies' | 'pipeline' | 'oss';
@@ -32,6 +32,7 @@ type GitHubRepository = {
 type GitHubWorkflowRun = {
   id: number;
   name: string;
+  path: string;
   status: string;
   conclusion: string | null;
   head_branch: string;
@@ -718,8 +719,8 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
   const branchRuns = scopeWorkflowRuns(workflowRuns, branch);
   const triggers = workflowOptions(branchRuns.map(run => run.event), trigger);
   const triggered = scopeWorkflowTrigger(branchRuns, trigger);
-  const names = workflowOptions(triggered.map(run => run.name), workflow);
-  const scopedRuns = scopeWorkflowName(triggered, workflow);
+  const files = workflowOptions(triggered.map(workflowFile), workflow);
+  const scopedRuns = scopeWorkflowFile(triggered, workflow);
   const first = firstAttemptOutcomes(scopedRuns);
   const feedback = feedbackTime(scopedRuns);
   const failedTime = failedRuntime(scopedRuns);
@@ -727,7 +728,7 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
   const sampleDates = formatWorkflowSampleDates(scopedRuns);
   const { passed, failed, unfinished, cancelled, excluded, successRate } = summarizeWorkflowRuns(scopedRuns);
   const breakdown = workflowFailureBreakdown(scopedRuns);
-  const hotspots = workflow === null && names.length > 1 ? workflowFailureHotspots(scopedRuns) : [];
+  const hotspots = workflow === null && files.length > 1 ? workflowFailureHotspots(scopedRuns) : [];
   const runtimes = summarizeWorkflowRuntimes(scopedRuns);
   const queueCoverage = queueTimingCoverage(scopedRuns);
   const queueWait = summarizeWorkflowQueueWait(scopedRuns);
@@ -784,11 +785,11 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
         </ScrollView>
       )}
 
-      {(names.length > 1 || workflow !== null) && (
+      {(files.length > 1 || workflow !== null) && (
         <ScrollView horizontal contentContainerStyle={[styles.heroGrid, { flexWrap: 'nowrap' }]}>
-          {[null, ...names].map((option) => (
+          {[null, ...files].map((option) => (
             <Pressable
-              key={option === null ? 'all-workflows' : `name:${option}`}
+              key={option === null ? 'all-workflows' : `file:${option}`}
               accessibilityRole="button"
               accessibilityState={{ selected: workflow === option }}
               onPress={() => setWorkflow(option)}
@@ -874,14 +875,14 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
           </View>
           {hotspots.map((hotspot) => (
             <Pressable
-              key={hotspot.name}
+              key={hotspot.file}
               accessibilityRole="button"
-              accessibilityLabel={`Filter to ${hotspot.name}, ${hotspot.failed} of ${hotspot.decided} runs failed`}
-              onPress={() => setWorkflow(hotspot.name)}
+              accessibilityLabel={`Filter to ${hotspot.file}, ${hotspot.failed} of ${hotspot.decided} runs failed`}
+              onPress={() => setWorkflow(hotspot.file)}
               style={styles.ossRow}
             >
               <View style={styles.ossRowCopy}>
-                <Text numberOfLines={1} style={styles.ossRowTitle}>{hotspot.name}</Text>
+                <Text numberOfLines={1} style={styles.ossRowTitle}>{hotspot.file}</Text>
                 <Text style={styles.ossRowMeta}>
                   {hotspot.failed} of {hotspot.decided} pass/fail runs failed
                 </Text>
