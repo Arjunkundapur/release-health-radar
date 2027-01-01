@@ -112,23 +112,6 @@ type WorkflowTimestamps = {
   updated_at: string;
 };
 
-export function summarizeWorkflowQueueWait(runs: readonly (WorkflowTimestamps & {
-  created_at: string;
-  run_attempt?: number;
-})[]) {
-  const durations: number[] = [];
-  for (const run of runs) {
-    if (run.run_attempt !== 1 || !run.run_started_at ||
-      (run.status !== 'completed' && run.status !== 'in_progress')) continue;
-    const seconds = durationSeconds(run.created_at, run.run_started_at);
-    if (seconds !== null) durations.push(seconds);
-  }
-  if (durations.length === 0) return null;
-  durations.sort((left, right) => left - right);
-  return { count: durations.length, medianSeconds: medianDuration(durations),
-    p90Seconds: durations[Math.ceil(durations.length * 0.9) - 1] };
-}
-
 export function oldestQueuedFirstAttempt(runs: readonly {
   status: string;
   created_at: string;
@@ -266,16 +249,6 @@ export function workflowBacklog(runs: readonly { status: string }[]) {
     else if (status !== 'completed') other++;
   }
   return { queued, running, other };
-}
-
-export function queueTimingCoverage(runs: readonly (WorkflowTimestamps & { run_attempt?: number; created_at: string })[]) {
-  let timed = 0, missing = 0;
-  for (const run of runs) {
-    if (run.run_attempt !== 1 || !['completed', 'in_progress'].includes(run.status)) continue;
-    if (run.run_started_at && durationSeconds(run.created_at, run.run_started_at) !== null) timed++;
-    else missing++;
-  }
-  return { timed, missing };
 }
 
 export function workflowFailureHotspots<T extends WorkflowRunOutcome & { path: string }>(runs: readonly T[]) {
