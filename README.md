@@ -28,6 +28,9 @@ The **Expo OSS** view fetches live public data directly from GitHub with no stor
 
 The app calculates recent CI success from completed runs with pass or fail outcomes. Failures, startup failures, and timeouts count as failures. Cancelled, skipped, neutral, and other non-decisive outcomes are excluded. Each workflow run and commit links back to its source on GitHub. If GitHub is unavailable or rate-limited, the UI shows an explicit error.
 
+Each load makes three of the 60 requests GitHub allows per hour without a token.
+Returning to the tab keeps the loaded data. Select **Refresh** to fetch again.
+
 ## Run it
 
 ```bash
