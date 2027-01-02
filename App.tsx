@@ -1,5 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
@@ -140,9 +140,11 @@ const tabs: Array<{ key: TabKey; label: string }> = [
 
 function useExpoOssData(refreshKey: number, enabled: boolean): ExpoOssState {
   const [state, setState] = useState<ExpoOssState>({ data: null, loading: true, error: null });
+  const loadedKey = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!enabled) return;
+    // Returning to the tab keeps loaded data. GitHub allows 60 unauthenticated requests an hour.
+    if (!enabled || loadedKey.current === refreshKey) return;
 
     let active = true;
     const request = createSignalRequest();
@@ -168,6 +170,7 @@ function useExpoOssData(refreshKey: number, enabled: boolean): ExpoOssState {
         ]);
 
         if (active) {
+          loadedKey.current = refreshKey;
           setState({
             data: {
               repository,
