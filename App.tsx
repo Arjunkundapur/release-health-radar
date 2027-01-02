@@ -297,6 +297,8 @@ export default function App() {
             return (
               <Pressable
                 key={tab.key}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
                 onPress={() => setSelectedTab(tab.key)}
                 style={[styles.tabButton, active && styles.tabButtonActive]}
               >
@@ -706,7 +708,7 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
       <View style={styles.errorState}>
         <Text style={styles.errorTitle}>Live data is unavailable</Text>
         <Text style={styles.errorText}>{state.error}</Text>
-        <Pressable onPress={onRefresh} style={styles.retryButton}>
+        <Pressable accessibilityRole="button" onPress={onRefresh} style={styles.retryButton}>
           <Text style={styles.retryButtonText}>Try again</Text>
         </Pressable>
       </View>
@@ -736,7 +738,7 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
 
   return (
     <View style={styles.section}>
-      <Pressable onPress={() => openExternalUrl(EXPO_REPOSITORY_URL)} style={styles.sourceBand}>
+      <Pressable accessibilityRole="link" onPress={() => openExternalUrl(EXPO_REPOSITORY_URL)} style={styles.sourceBand}>
         <View style={styles.sourceBandCopy}>
           <Text style={styles.sourceLabel}>LIVE SOURCE</Text>
           <Text style={styles.sourceTitle}>expo/expo</Text>
@@ -862,7 +864,14 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
           <Text style={styles.sectionTitle}>Recent automation</Text>
           <Text style={styles.sectionHint}>{failuresOnly ? 'Latest failed GitHub Actions runs.' : 'Latest non-skipped GitHub Actions runs.'}</Text>
         </View>
-        <Pressable disabled={state.loading} onPress={onRefresh} style={styles.refreshButton}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Refresh"
+          accessibilityState={{ busy: state.loading }}
+          disabled={state.loading}
+          onPress={onRefresh}
+          style={styles.refreshButton}
+        >
           {state.loading ? (
             <ActivityIndicator color="#183d62" size="small" />
           ) : (
@@ -889,7 +898,7 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
         const successful = outcome === 'success';
         const active = outcome === 'in_progress' || outcome === 'queued';
         return (
-          <Pressable key={run.id} onPress={() => openExternalUrl(run.html_url)} style={styles.ossRow}>
+          <Pressable key={run.id} accessibilityRole="link" onPress={() => openExternalUrl(run.html_url)} style={styles.ossRow}>
             <View style={styles.ossRowCopy}>
               <Text numberOfLines={1} style={styles.ossRowTitle}>
                 {run.name}
@@ -929,6 +938,7 @@ function ExpoOssView({ state, onRefresh }: { state: ExpoOssState; onRefresh: () 
       {commits.slice(0, 5).map((commit) => (
         <Pressable
           key={commit.sha}
+          accessibilityRole="link"
           onPress={() => openExternalUrl(commit.html_url)}
           style={styles.commitRow}
         >
